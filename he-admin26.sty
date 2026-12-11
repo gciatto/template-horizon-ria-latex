@@ -194,6 +194,119 @@
     \input{part-a/partners/participants.tex}
   \group_end:
 }
+% Wide generated tables. Columns are measured with the document fonts; when the
+% whole table fits \linewidth (narrowing the column padding down to 1mm, then
+% letting the first column wrap at spaces) it is printed in one piece.
+% Otherwise \HEWideTables{split|resize|landscape} chooses the fallback:
+% split prints the generated column panels, resize scales one table to the
+% line width, landscape moves it to an A4 landscape page (split if still wide).
+% Defaults: landscape in Part A, resize in Part B.
+\tl_new:N \g__he_fit_mode_tl
+\tl_gset:Nx \g__he_fit_mode_tl { \str_if_eq:onTF { \HEDocumentPart } {A} {landscape} {resize} }
+\NewDocumentCommand{\HEWideTables}{m}{
+  \str_case:nnF {#1} { {split}{} {resize}{} {landscape}{} }
+    { \PackageError{he-admin26}{Unknown~wide-table~mode~`#1'}
+        {Use~split,~resize~or~landscape.} }
+  \tl_gset:Nn \g__he_fit_mode_tl {#1}
+}
+\prop_new:N \l__he_fit_prop
+\dim_new:N \l__he_fit_min_dim
+\dim_new:N \l__he_fit_total_dim
+\dim_new:N \l__he_fit_extra_dim
+\int_new:N \l__he_fit_cols_int
+\tl_new:N \l__he_fit_spec_tl
+\tl_new:N \l__he_fit_sep_tl
+\box_new:N \l__he_fit_box
+\bool_new:N \l__he_fit_min_bool
+\bool_new:N \l__he_fit_landscape_bool
+\cs_new_protected:Npn \__he_fit_width:nn #1#2 {
+  \hbox_set:Nn \l__he_fit_box {#2}
+  \prop_get:NnNF \l__he_fit_prop {#1} \l_tmpa_tl { \tl_set:Nn \l_tmpa_tl {0pt} }
+  \prop_put:Nnx \l__he_fit_prop {#1}
+    { \dim_eval:n { \dim_max:nn { \l_tmpa_tl } { \box_wd:N \l__he_fit_box } } }
+}
+\cs_new:Npn \__he_fit_column:n #1 {
+  \bool_lazy_and:nnTF { \l__he_fit_min_bool } { \int_compare_p:nNn {#1} = {1} }
+    { \dim_use:N \l__he_fit_min_dim } { \prop_item:Nn \l__he_fit_prop {#1} }
+}
+\cs_new_protected:Npn \__he_fit_total:n #1 {
+  \dim_set:Nn \l__he_fit_total_dim
+    { ((#1) * 2 + \arrayrulewidth) * \l__he_fit_cols_int + \arrayrulewidth }
+  \int_step_inline:nn { \l__he_fit_cols_int }
+    { \dim_add:Nn \l__he_fit_total_dim { \__he_fit_column:n {##1} } }
+}
+% #1 environment (longtable or tabular), #2 header row, #3 body rows.
+\cs_new_protected:Npn \__he_fit_print:nnn #1#2#3 {
+  \setlength{\tabcolsep}{\l__he_fit_sep_tl}
+  \tl_set:Nn \l__he_fit_spec_tl { | }
+  \int_step_inline:nn { \l__he_fit_cols_int } {
+    \tl_put_right:Nx \l__he_fit_spec_tl {
+      > { \int_compare:nNnTF {##1} = {1}
+            { \exp_not:N \raggedright } { \exp_not:N \raggedleft }
+          \exp_not:N \arraybackslash }
+      p { \dim_eval:n { \__he_fit_column:n {##1} + \l__he_fit_extra_dim } } |
+    }
+  }
+  \use:x { \exp_not:N \begin{#1} { \exp_not:V \l__he_fit_spec_tl } }
+  \str_if_eq:nnTF {#1} {longtable}
+    { \hline #2 \endfirsthead \hline #2 \endhead #3 }
+    { \hline #2 #3 }
+  \end{#1}
+}
+% #1 column count, #2 \HEFitHead/\HEFitCell/\HEFitMin measurements,
+% #3 header row, #4 body rows, #5 split fallback.
+\NewDocumentCommand{\HEFitTable}{m +m +m +m +m}{
+  \group_begin:
+  \int_set:Nn \l__he_fit_cols_int {#1}
+  \prop_clear:N \l__he_fit_prop
+  \dim_zero:N \l__he_fit_min_dim
+  \cs_set_protected:Npn \HEFitCell ##1##2 { \__he_fit_width:nn {##1} {##2} }
+  \cs_set_protected:Npn \HEFitHead ##1##2 { \__he_fit_width:nn {##1} { \bfseries ##2 } }
+  \cs_set_protected:Npn \HEFitMin ##1 {
+    \hbox_set:Nn \l__he_fit_box {##1}
+    \dim_set:Nn \l__he_fit_min_dim
+      { \dim_max:nn { \l__he_fit_min_dim } { \box_wd:N \l__he_fit_box } }
+  }
+  #2
+  \tl_clear:N \l__he_fit_sep_tl
+  \clist_map_inline:nn { 2.2mm, 1.6mm, 1mm } {
+    \bool_set_false:N \l__he_fit_min_bool
+    \__he_fit_total:n {##1}
+    \dim_compare:nNnT { \l__he_fit_total_dim } > { \linewidth } {
+      \bool_set_true:N \l__he_fit_min_bool
+      \__he_fit_total:n {##1}
+    }
+    \dim_compare:nNnF { \l__he_fit_total_dim } > { \linewidth }
+      { \tl_set:Nn \l__he_fit_sep_tl {##1} \clist_map_break: }
+  }
+  \tl_if_empty:NTF \l__he_fit_sep_tl {
+    \bool_if:NTF \l__he_fit_landscape_bool { #5 } {
+      \str_case:Vn \g__he_fit_mode_tl {
+        {split} { #5 }
+        {resize} {
+          \tl_set:Nn \l__he_fit_sep_tl {2.2mm}
+          \bool_set_false:N \l__he_fit_min_bool
+          \dim_zero:N \l__he_fit_extra_dim
+          \par\noindent
+          \resizebox{\linewidth}{!}{ \__he_fit_print:nnn {tabular} {#3} {#4} }
+          \par
+        }
+        {landscape} {
+          \begin{HELandscape}
+          \bool_set_true:N \l__he_fit_landscape_bool
+          \HEFitTable {#1} {#2} {#3} {#4} {#5}
+          \end{HELandscape}
+        }
+      }
+    }
+  } {
+    \__he_fit_total:n { \l__he_fit_sep_tl }
+    \dim_set:Nn \l__he_fit_extra_dim
+      { (\linewidth - \l__he_fit_total_dim) / \l__he_fit_cols_int }
+    \__he_fit_print:nnn {longtable} {#3} {#4}
+  }
+  \group_end:
+}
 % Keep inclusion logic out of the editable table source.
 \NewDocumentCommand{\HEStaffEffortTable}{}{
   \cs_if_exist:NTF \HEExcelBudgetDirectory

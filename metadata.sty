@@ -25,3 +25,9 @@
 % Administrative data and TeX-only budget rows live in part-a/partners/.
 % Make reads detailed budgets/effort from budget.xlsx by default.
 % The ordered manifest part-a/partners/participants.tex feeds both Part A and Part B.
+
+% Wide generated tables (consortium budget, staff effort) are printed whole when
+% their measured columns fit the line width. Otherwise the fallback is landscape
+% in Part A (A4 landscape page; split again if still too wide) and resize in
+% Part B (one table scaled to the line width). To override it in both parts:
+% \HEWideTables{split}   % or resize, landscape

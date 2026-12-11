@@ -216,23 +216,48 @@ def display(value, money=False):
     return text.rstrip('0').rstrip('.') if not money and '.' in text else text
 
 
-def table(headers, rows, totals, *, money=False, bold=None):
-    """Long tables retain 11bp type, repeated headers and page breaks."""
-    count = len(headers) - 1
-    width = (180 - 58 - 2 * (count + 1) * 2.2) / count
-    columns = '|L{58mm}|' + (f'>{{\\raggedleft\\arraybackslash}}p{{{width - 0.8:.2f}mm}}|' * count)
-    heading = ' & '.join(r'\textbf{' + tex(h) + '}' for h in headers) + r' \\ \hline'
-    lines = [r'\begingroup\setlength{\tabcolsep}{2.2mm}', r'\begin{longtable}{' + columns + '}',
-             r'\hline', heading, r'\endfirsthead', r'\hline', heading, r'\endhead']
+def cells(headers, rows, totals, *, money=False, bold=None):
+    """Rendered header and body cells, including the total row."""
+    head = [r'\textbf{' + tex(h) + '}' for h in headers]
+    body = []
     for index, row in enumerate(rows):
         values = [tex(row[0])]
         for column, value in enumerate(row[1:]):
             rendered = display(value, money)
             values.append(r'\textbf{' + rendered + '}' if bold and (index, column) in bold else rendered)
-        lines.append(' & '.join(values) + r' \\ \hline')
-    lines.append(r'\textbf{Total} & ' + ' & '.join(display(value, money) for value in totals) + r' \\ \hline')
+        body.append(values)
+    body.append([r'\textbf{Total}', *(display(value, money) for value in totals)])
+    return head, body
+
+
+def table(headers, rows, totals, *, money=False, bold=None):
+    """One split panel: 11bp type, repeated headers and page breaks."""
+    count = len(headers) - 1
+    width = (180 - 58 - 2 * (count + 1) * 2.2) / count
+    columns = '|L{58mm}|' + (f'>{{\\raggedleft\\arraybackslash}}p{{{width - 0.8:.2f}mm}}|' * count)
+    head, body = cells(headers, rows, totals, money=money, bold=bold)
+    heading = ' & '.join(head) + r' \\ \hline'
+    lines = [r'\begingroup\setlength{\tabcolsep}{2.2mm}', r'\begin{longtable}{' + columns + '}',
+             r'\hline', heading, r'\endfirsthead', r'\hline', heading, r'\endhead']
+    lines.extend(' & '.join(values) + r' \\ \hline' for values in body)
     lines.extend([r'\end{longtable}', r'\endgroup', ''])
     return '\n'.join(lines)
+
+
+def fitted(headers, rows, totals, panels, **style):
+    """The whole table when it fits the line; otherwise the \\HEWideTables fallback."""
+    head, body = cells(headers, rows, totals, **style)
+    measure = [rf'\HEFitHead{{{column}}}{{{tex(word)}}}'
+               for column, header in enumerate(headers, 1) for word in str(header).split()]
+    measure += [rf'\HEFitCell{{{column}}}{{{value}}}' for values in body for column, value in enumerate(values, 1)]
+    # The first column may wrap at spaces when that is what makes the table fit.
+    measure += [rf'\HEFitMin{{\textbf{{{tex(word)}}}}}' for word in str(headers[0]).split()]
+    measure += [rf'\HEFitMin{{{tex(word)}}}' for row in rows for word in str(row[0]).split()]
+    measure.append(r'\HEFitMin{\textbf{Total}}')
+    return '\n'.join([rf'\HEFitTable{{{len(headers)}}}{{%', *measure, '}{%',
+                      ' & '.join(head) + r' \\ \hline', '}{%',
+                      *(' & '.join(values) + r' \\ \hline' for values in body), '}{%',
+                      *panels, '}', ''])
 
 
 def generate(root, workbook, directory, funding='standard'):
@@ -260,18 +285,21 @@ def generate(root, workbook, directory, funding='standard'):
               (('financial_support_eur', 'Third-party support'), ('transnational_access_eur', 'Transnational access'),
                ('virtual_access_eur', 'Virtual access'), ('pcp_ppi_eur', 'PCP/PPI')),
               (('indirect_eur', 'Indirect'), ('total_eligible_eur', 'Total eligible'), ('requested_eu_eur', 'Requested EU'))]
-    for group in groups:
-        keys, labels = zip(*group)
+    def costs(keys):
         rows = [[row['number'] + ' / ' + row['acronym'], *(values.get(key) for key in keys)]
                 for row, values in zip(data['rows'], effective)]
-        budget.append(table(['Participant / EUR', *labels], rows,
-                            [total([values.get(key) for values in effective]) for key in keys], money=True))
+        return rows, [total([values.get(key) for values in effective]) for key in keys]
+    panels = []
+    for group in groups:
+        keys, labels = zip(*group)
+        panels.append(table(['Participant / EUR', *labels], *costs(keys), money=True))
+    keys, labels = zip(*(item for group in groups for item in group))
+    budget.append(fitted(['Participant / EUR', *labels], *costs(keys), panels, money=True))
     (directory / 'overall-budget.tex').write_text('\n'.join(budget), encoding='utf-8')
     effort = ['% Generated from Excel; do not edit.']
     wps = data['work_packages']
-    # Four WP columns per panel keep ordinary table text at its required 11bp.
-    for start in range(0, len(wps), 4):
-        panel = wps[start:start + 4]
+
+    def effort_table(panel, render):
         rows, bold = [], set()
         for index, row in enumerate(data['rows']):
             rows.append([row['number'] + ' / ' + row['acronym'],
@@ -279,7 +307,10 @@ def generate(root, workbook, directory, funding='standard'):
             bold.update((index, column) for column, wp in enumerate(panel) if data['leaders'].get(wp) == row['number'])
         totals = [total([row['effort'][wp] for row in data['rows']]) for wp in panel]
         totals.append(total([total(list(row['effort'].values())) for row in data['rows']]))
-        effort.append(table(['Participant', *panel, 'Total PM'], rows, totals, bold=bold))
+        return render(['Participant', *panel, 'Total PM'], rows, totals, bold=bold)
+    # Split fallback: four WP columns per panel keep table text at its required 11bp.
+    panels = [effort_table(wps[start:start + 4], table) for start in range(0, len(wps), 4)]
+    effort.append(effort_table(wps, lambda *args, **style: fitted(*args, panels, **style)))
     (directory / 'staff-effort.tex').write_text('\n'.join(effort), encoding='utf-8')
     (directory / 'checks.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     return report
