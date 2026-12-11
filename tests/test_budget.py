@@ -11,6 +11,18 @@ from admin_data import group,args_of,strip_comments
 from check_budget import check,INPUTS
 
 
+
+def single_partner(root):
+    """Keep only the first example participant so tests do not depend on the shipped consortium."""
+    partners = root / 'part-a/partners'
+    for extra in partners.glob('partner-*-admin-form.tex'):
+        if extra.name != 'partner-1-COORDINATOR-admin-form.tex':
+            extra.unlink()
+    manifest = partners / 'participants.tex'
+    lines = manifest.read_text().splitlines(keepends=True)
+    manifest.write_text(''.join(line for line in lines
+                                if '\\input' not in line or 'partner-1-COORDINATOR' in line))
+
 class BudgetTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory(prefix='he budget ')
@@ -18,7 +30,8 @@ class BudgetTests(unittest.TestCase):
         self.root=Path(self.temp.name)
         shutil.copy2(ROOT/'metadata.sty',self.root/'metadata.sty')
         shutil.copytree(ROOT/'part-a/partners',self.root/'part-a/partners')
-        self.path=self.root/'part-a/partners/partner-1-UNIBO-admin-form.tex'
+        single_partner(self.root)
+        self.path=self.root/'part-a/partners/partner-1-COORDINATOR-admin-form.tex'
 
     def set_values(self,**values):
         source=self.path.read_text()

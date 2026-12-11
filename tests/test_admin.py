@@ -12,6 +12,18 @@ from check_admin import check
 from add_partner import add_partner
 
 
+
+def single_partner(root):
+    """Keep only the first example participant so tests do not depend on the shipped consortium."""
+    partners = root / 'part-a/partners'
+    for extra in partners.glob('partner-*-admin-form.tex'):
+        if extra.name != 'partner-1-COORDINATOR-admin-form.tex':
+            extra.unlink()
+    manifest = partners / 'participants.tex'
+    lines = manifest.read_text().splitlines(keepends=True)
+    manifest.write_text(''.join(line for line in lines
+                                if '\\input' not in line or 'partner-1-COORDINATOR' in line))
+
 class AdminTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory(prefix='he admin ')
@@ -19,7 +31,8 @@ class AdminTests(unittest.TestCase):
         self.root=Path(self.temp.name)
         shutil.copy2(ROOT/'metadata.sty',self.root/'metadata.sty')
         shutil.copytree(ROOT/'part-a',self.root/'part-a')
-        self.partner=self.root/'part-a/partners/partner-1-UNIBO-admin-form.tex'
+        single_partner(self.root)
+        self.partner=self.root/'part-a/partners/partner-1-COORDINATOR-admin-form.tex'
 
     def replace_field(self,path,key,value):
         source=path.read_text()
