@@ -34,15 +34,11 @@ sudo apt-get install --no-install-recommends \
 
 TeX Live or MacTeX with the same packages also works. The engine is pdfLaTeX,
 with BibTeX for references. Excel budgets additionally require `openpyxl`:
-
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-budget.txt
-make PYTHON=.venv/bin/python
-```
-
-Alternatively install the distribution's `python3-openpyxl` package alongside
-Python. The TeX-only workflow uses the Python standard library.
+by default Make creates `.venv` on first use and installs
+`requirements-budget.txt` into it (reinstalling when that file changes).
+To use an existing interpreter instead, for example with the distribution's
+`python3-openpyxl` package, pass it explicitly: `make PYTHON=python3`.
+The TeX-only workflow uses the Python standard library.
 On macOS, use MacTeX together with `make`, Python 3 and Poppler's `pdfinfo` and
 `pdftotext` commands. Direct LaTeX compilation needs the TeX packages; the full
 Make/check workflow also needs those command-line tools.
@@ -221,7 +217,7 @@ make BUDGET_XLSX=other.xlsx  # Use another workbook
 make BUDGET_XLSX=       # Use TeX-only budgets and the manual effort table
 ```
 
-Use the same `PYTHON` setting as above for these commands and the partner helper.
+Run the helper scripts with `.venv/bin/python` (or your explicit `PYTHON`).
 No Excel application, macros, shell escape or spreadsheet recalculation command
 is needed for the build. Python reads literal inputs, recalculates with decimal
 arithmetic, and generates files under `build/`. Compilation does not trust
