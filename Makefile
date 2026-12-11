@@ -1,4 +1,10 @@
-PYTHON ?= python3
+# Without an explicit PYTHON, use .venv with requirements-budget.txt installed,
+# creating or updating it when needed. CI passes PYTHON to use system packages.
+SYSTEM_PYTHON ?= python3
+ifeq ($(origin PYTHON),undefined)
+PYTHON := .venv/bin/python
+VENV := .venv/.installed
+endif
 # Unspecified funding means standard RIA. An empty PAGE_LIMIT uses metadata.sty
 # and the selected profile's default.
 # FUNDING affects both parts. PAGE_LIMIT applies only to Part B.
@@ -14,27 +20,34 @@ export FUNDING PAGE_LIMIT VERSION BUDGET_XLSX
 
 all: guidance submission
 
+ifdef VENV
+$(VENV): requirements-budget.txt
+	$(SYSTEM_PYTHON) -m venv .venv
+	.venv/bin/python -m pip install --quiet -r requirements-budget.txt
+	touch $@
+endif
+
 guidance: guidance-a guidance-b
 
 submission: submission-a submission-b
 
-guidance-a:
+guidance-a: $(VENV)
 	$(PYTHON) scripts/build.py guidance --document part-a
 
-guidance-b:
+guidance-b: $(VENV)
 	$(PYTHON) scripts/build.py guidance --document part-b
 
-submission-a:
+submission-a: $(VENV)
 	$(PYTHON) scripts/build.py submission --document part-a
 
-submission-b:
+submission-b: $(VENV)
 	$(PYTHON) scripts/build.py submission --document part-b
 
 a part-a: guidance-a submission-a
 
 b part-b: guidance-b submission-b
 
-counts: submission
+counts: $(VENV) submission
 	$(PYTHON) scripts/count_pdf.py build/submission/part-a.pdf --json build/part-a-counts.json
 	$(PYTHON) scripts/count_pdf.py build/submission/part-b.pdf --json build/counts.json
 
@@ -42,19 +55,19 @@ pages: counts
 
 chars: counts check-admin
 
-check-admin:
+check-admin: $(VENV)
 	$(PYTHON) scripts/check_admin.py --json build/admin-checks.json
 
-check-budget:
+check-budget: $(VENV)
 	$(PYTHON) scripts/check_budget.py --json build/budget-checks.json
 
-budget-tables:
+budget-tables: $(VENV)
 	$(PYTHON) scripts/budget_excel.py "$(BUDGET_XLSX)" --output build/excel-budget
 
-budget-sync:
+budget-sync: $(VENV)
 	$(PYTHON) scripts/budget_workbook.py "$(BUDGET_XLSX)"
 
-check: check-admin check-budget submission
+check: $(VENV) check-admin check-budget submission
 	$(PYTHON) scripts/count_pdf.py build/submission/part-a.pdf --check --json build/part-a-counts.json
 	$(PYTHON) scripts/count_pdf.py build/submission/part-b.pdf --check --json build/counts.json
 
@@ -63,20 +76,20 @@ strict: check
 	$(PYTHON) scripts/check_admin.py --strict --json build/admin-strict-checks.json
 	$(PYTHON) scripts/check_budget.py --strict --json build/budget-strict-checks.json
 
-test:
+test: $(VENV)
 	$(PYTHON) -m unittest discover -s tests -v
 
-ci:
+ci: $(VENV)
 	$(PYTHON) scripts/ci.py run
 
-dist: all check test
+dist: $(VENV) all check test
 	$(PYTHON) scripts/package.py --require-pdfs
 
 clean:
-	$(PYTHON) -c "import shutil; shutil.rmtree('build', ignore_errors=True)"
+	$(SYSTEM_PYTHON) -c "import shutil; shutil.rmtree('build', ignore_errors=True)"
 
 distclean: clean
-	$(PYTHON) -c "import shutil; shutil.rmtree('dist', ignore_errors=True)"
+	$(SYSTEM_PYTHON) -c "import shutil; shutil.rmtree('dist', ignore_errors=True)"
 
 help:
 	@echo "make                 Build Part A and B, each with and without guidance"
@@ -97,3 +110,4 @@ help:
 	@echo "make FUNDING=lump-sum  Select lump-sum rules and the 45-page Part B cap"
 	@echo "make PAGE_LIMIT=30     Override a call-specific Part B page cap"
 	@echo "make dist VERSION=2026.11.25-14-07  Set an explicit UTC release version"
+	@echo "make PYTHON=python3  Use an existing Python instead of the automatic .venv"

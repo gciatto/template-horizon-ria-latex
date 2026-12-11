@@ -40,7 +40,7 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: make ci
+        run: make ci PYTHON=python3
       - name: Package validated master release
         id: package
         if: >-
