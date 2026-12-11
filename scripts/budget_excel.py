@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 import json
 import os
 from pathlib import Path
@@ -12,7 +12,8 @@ import sys
 
 from admin_data import ROOT, PARTNER_NAME, read_manifest
 from check_budget import INPUTS, EXTRA_INPUTS, MONEY, amount, rounded
-from budget_workbook import BUDGET_CELLS, VERSION, SECTIONS, load, partners, section
+from budget_workbook import (ACTIONS, PLACEHOLDERS, PURCHASE_SHARE, STAFF, address, funding_profile,
+                             load, partners, resolve)
 
 
 def number(cell, *, money=True, rate=False):
@@ -43,114 +44,163 @@ def read_workbook(path, root=ROOT, funding='standard'):
         path = root / path
     book = load(path)
     sheets = partners(book)
-    if book['total']['C2'].value != funding:
-        raise ValueError('Workbook funding profile (total!C2) must match FUNDING')
+    if funding_profile(book) != funding:
+        raise ValueError('Workbook funding model (TOTAL!B2) must match FUNDING')
     manifest = {PARTNER_NAME.fullmatch(p.name).groups(): p for p in read_manifest(root)}
-    rows, identities, wps, leaders, incomplete = [], set(), None, {}, []
+    rows, identities, wps, incomplete, notices = [], set(), None, [], []
     for sheet in sheets:
         name = sheet.title
-        if sheet['A1'].value != VERSION:
-            raise ValueError(f'{name}: unexpected partner sheet format')
-        if {table.rsplit('_', 1)[0] for table in sheet.tables} != set(SECTIONS):
-            raise ValueError(f'{name}: unexpected detail table; keep the six named sections')
-        identity = (str(sheet['C2'].value), str(sheet['C3'].value).strip())
-        if (identity not in manifest or identity in identities or
-                name != 'partner-' + identity[0]):
-            raise ValueError(f'{name}: duplicate identity or partner not in manifest: {identity}')
+        cell = lambda key: resolve(sheet, key)[0][0]
+        identity = tuple(name.split('-', 1))
+        if str(cell('participant').value or '').strip() != name:
+            raise ValueError(f'{name}!{cell("participant").coordinate}: participant must read {name}')
+        if identity not in manifest:
+            raise ValueError(f'{name}: participant is not in part-a/partners/participants.tex')
         identities.add(identity)
-        complete = str(sheet['C7'].value or '').lower()
+        complete = str(cell('complete').value or '').lower()
         if complete not in ('', 'yes', 'no'):
-            raise ValueError(f'{name}!C7: completed details must be yes, no or blank')
+            raise ValueError(f'{name}!{cell("complete").coordinate}: details complete must be yes, no or blank')
         if complete != 'yes':
-            incomplete.append(f'{name}: detailed costs are not confirmed complete (C7)')
+            incomplete.append(f'{name}: detailed costs are not confirmed complete ({cell("complete").coordinate})')
+        if sheet is sheets[0] and cell('action_type').value not in (None, '', *ACTIONS):
+            raise ValueError(f'{name}!{cell("action_type").coordinate}: type of action must be one of {", ".join(ACTIONS)}')
+
         effort = {}
-        for row in section(sheet, 'Effort'):
-            wp = row[0].value
+        for label, value in resolve(sheet, 'effort'):
+            wp = label.value
+            if wp in (None, ''):
+                if value.value not in (None, ''):
+                    raise ValueError(f'{name}!{value.coordinate}: person-months without a work package')
+                continue
             if not isinstance(wp, str) or not re.fullmatch(r'WP[1-9][0-9]*', wp) or wp in effort:
-                raise ValueError(f'{name}!{row[0].coordinate}: expected a unique WP identifier')
-            value = number(row[1], money=False)
-            effort[wp] = None if value is None else format(value, 'f')
-            leader = str(row[2].value or '').lower()
-            if leader not in ('', 'yes', 'no'):
-                raise ValueError(f'{name}!{row[2].coordinate}: leader must be yes, no or blank')
-            if leader == 'yes':
-                if wp in leaders:
-                    raise ValueError(f'{wp}: multiple work-package leaders')
-                leaders[wp] = identity[0]
-        if not effort or (wps is not None and set(wps) != set(effort)):
+                raise ValueError(f'{name}!{label.coordinate}: expected a unique WP identifier')
+            pm = number(value, money=False)
+            effort[wp] = None if pm is None else format(pm, 'f')
+        if not effort or (wps is not None and wps != list(effort)):
             raise ValueError(f'{name}: work packages must match every partner sheet')
         wps = list(effort) if wps is None else wps
-        budget, subtotals, staff_pm = {}, {}, []
-        for kind in ('Staff', 'Subcontracts', 'Equipment', 'Purchases', 'Travel'):
-            costs = []
-            for row in section(sheet, kind):
-                # Labels in the staff category column do not make an unused row active.
-                inputs = row[1:-1] if kind == 'Staff' else row[:-1] if kind in ('Equipment', 'Travel') else row
-                if not any(cell.value is not None and cell.value != '' for cell in inputs):
-                    continue
-                if kind == 'Staff':
-                    if row[0].value not in ('Permanent', 'Hired', 'Seconded'):
-                        raise ValueError(f'{name}!{row[0].coordinate}: invalid staff category')
-                    values = [number(row[2]), number(row[3], money=False)]
-                    staff_pm.append(values[1])
-                    cost = None if None in values else rounded(values[0] / 12 * values[1])
-                elif kind == 'Equipment':
-                    values = [number(row[2]), number(row[3], money=False), number(row[4], money=False), number(row[5], money=False)]
-                    if values[3] is not None and values[3] > 1:
-                        raise ValueError(f'{name}!{row[5].coordinate}: project share must be between 0 and 1')
-                    if values[1] == 0:
-                        raise ValueError(f'{name}!{row[3].coordinate}: depreciation months must be positive')
-                    cost = None if None in values else rounded(values[0] * min(values[2], values[1]) / values[1] * values[3])
-                elif kind == 'Travel':
-                    values = [number(row[2], money=False), number(row[3], money=False), number(row[4])]
-                    cost = None if None in values else rounded(values[0] * values[1] * values[2])
-                else:
-                    cost = number(row[-1])
-                if not row[0].value or (kind in ('Subcontracts', 'Purchases', 'Travel') and not row[1].value):
-                    cost = None
-                if kind == 'Staff' and not row[1].value:
-                    cost = None
-                if cost is None:
-                    incomplete.append(f'{name}: incomplete {kind} row {row[0].row}')
-                costs.append(cost)
-            subtotals[kind] = total(costs) if complete == 'yes' else None
-        pm = total(list(effort.values()))
+
+        def rows_of(key, inputs):
+            """Rows with any entered input; fixed labels alone do not activate a row."""
+            return [row for row in resolve(sheet, key)
+                    if any(row[i].value not in (None, '') for i in inputs)]
+
+        def described(row, cost, *required):
+            if any(row[i].value in (None, '') or row[i].value in PLACEHOLDERS for i in required):
+                incomplete.append(f'{name}: describe row {row[0].row} ({row[0].coordinate})')
+                return None
+            return cost
+
+        staff_cost, staff_pm, costs = [], [], {}
+        for key, *_ in STAFF:
+            for row in rows_of(key, (0, 1, 2)):
+                yearly, pm = number(row[1]), number(row[2], money=False)
+                staff_pm.append(pm)
+                staff_cost.append(described(row, None if None in (yearly, pm) else yearly * pm, 0))
+        items = []
+        for row in rows_of('subcontracts', (0, 1, 2)):
+            items.append(described(row, number(row[2]), 0, 1))
+        costs['subcontracting'] = items
+        items = []
+        for row in rows_of('equipment_items', range(6)):
+            value, months, use, share = (number(row[2]), number(row[3], money=False),
+                                         number(row[4], money=False), number(row[5], money=False))
+            if months == 0 or (months is not None and months != months.to_integral_value()):
+                raise ValueError(f'{name}!{row[3].coordinate}: depreciation months must be a positive whole number')
+            if share is not None and share > 1:
+                raise ValueError(f'{name}!{row[5].coordinate}: % use must be between 0% and 100%')
+            cost = None if None in (value, months, use, share) else value * min(use, months) / months * share
+            items.append(described(row, cost, 0))
+        costs['equipment'] = items
+        costs['other_goods'] = [described(row, number(row[1]), 0) for row in rows_of('other_items', (1,))]
+        cfs = number(resolve(sheet, 'other_items')[0][1])
+        items = []
+        for row in rows_of('travel_items', (1, 2, 3)):
+            trips, people, unit = number(row[1], money=False), number(row[2], money=False), number(row[3])
+            for value, cell_ in ((trips, row[1]), (people, row[2])):
+                if value is not None and value != value.to_integral_value():
+                    raise ValueError(f'{name}!{cell_.coordinate}: enter a whole number')
+            items.append(described(row, None if None in (trips, people, unit) else trips * people * unit, 0))
+        costs['travel'] = items
+
+        wp_pm = total(list(effort.values()))
         personnel_pm = total(staff_pm)
-        if pm is None:
+        if wp_pm is None:
             incomplete.append(f'{name}: missing effort; enter 0 explicitly for unused WPs')
-        if pm is not None and personnel_pm is not None and complete == 'yes' and pm != personnel_pm:
-            raise ValueError(f'{name}: staff effort {personnel_pm} differs from work-package effort {pm}')
-        mapping = {'Staff': 'personnel_eur', 'Subcontracts': 'subcontracting_eur',
-                   'Equipment': 'equipment_eur', 'Purchases': 'other_goods_works_services_eur',
-                   'Travel': 'travel_subsistence_eur'}
-        for kind, key in mapping.items():
-            value = subtotals[kind]
-            if kind == 'Staff' and pm is None:
-                value = None
-            if value is not None:
-                budget[key] = format(value, '.2f')
-        for key in ('internally_invoiced_eur', *EXTRA_INPUTS, 'funding_rate_pct',
-                    'requested_eu_eur', 'max_grant_amount_eur', 'income_generated_eur',
-                    'financial_contributions_eur', 'own_resources_eur'):
-            value = number(sheet[BUDGET_CELLS[key]], rate=key == 'funding_rate_pct')
-            if value is None and complete == 'yes' and key in ('internally_invoiced_eur', *EXTRA_INPUTS):
+        if wp_pm is not None and personnel_pm is not None and complete == 'yes' and wp_pm != personnel_pm:
+            raise ValueError(f'{name}: staff effort {personnel_pm} differs from work-package effort {wp_pm}')
+        budget = {}
+        if complete == 'yes':
+            for kind, key in (('subcontracting', 'subcontracting_eur'), ('travel', 'travel_subsistence_eur'),
+                              ('equipment', 'equipment_eur'), ('other_goods', 'other_goods_works_services_eur')):
+                value = total(costs[kind])
+                if value is not None:
+                    # As in the reference workbook, only the equipment total is rounded to whole euros.
+                    budget[key] = format(whole(value) if kind == 'equipment' else rounded(value), '.2f')
+            cost = total(staff_cost)
+            if cost is not None and personnel_pm is not None and wp_pm is not None:
+                average = (cost / 12 / personnel_pm).quantize(Decimal('0.000001'), ROUND_HALF_UP) \
+                    .quantize(Decimal('0.01'), ROUND_CEILING) if personnel_pm else Decimal(0)
+                budget['personnel_eur'] = format(whole(average * wp_pm), '.2f')
+        rate = cell('funding_rate').value
+        if rate not in (None, ''):
+            if cell('funding_rate').data_type == 'f' or Decimal(str(rate)) not in {Decimal(str(v)) for v in ACTIONS.values()}:
+                raise ValueError(f'{name}!{cell("funding_rate").coordinate}: choose the reimbursement rate from the list')
+            budget['funding_rate_pct'] = format((Decimal(str(rate)) * 100).normalize(), 'f')
+        for key, field in (('internally_invoiced', 'internally_invoiced_eur'),
+                           ('financial_support', 'financial_support_eur'),
+                           ('transnational_access', 'transnational_access_eur'),
+                           ('virtual_access', 'virtual_access_eur'), ('pcp_ppi', 'pcp_ppi_eur'),
+                           ('income_generated', 'income_generated_eur'),
+                           ('financial_contributions', 'financial_contributions_eur'),
+                           ('own_resources', 'own_resources_eur'), ('max_grant', 'max_grant_amount_eur'),
+                           *((('indirect', 'indirect_eur'),) if funding == 'lump-sum' else ())):
+            value = number(cell(key))
+            if value is None and complete == 'yes' and field in ('internally_invoiced_eur', *EXTRA_INPUTS):
                 value = Decimal(0)
             if value is not None:
-                budget[key] = format(value, 'f')
-        if funding == 'lump-sum':
-            value = number(sheet['C21'])
+                budget[field] = format(value, 'f')
+        requested = cell('requested')
+        # The reference workbook requests the maximum by default (=C18); any other value must be literal.
+        requested_max = requested.data_type == 'f' and \
+            requested.value.replace('$', '') == '=' + address(sheet, 'max_eu')
+        if not requested_max:
+            value = number(requested)
             if value is not None:
-                budget['indirect_eur'] = format(value, 'f')
+                budget['requested_eu_eur'] = format(value, 'f')
+        personnel = Decimal(budget.get('personnel_eur', 'NaN'))
+        purchases = total([budget.get(k) for k in ('travel_subsistence_eur', 'equipment_eur',
+                                                   'other_goods_works_services_eur')])
+        if purchases is not None and personnel.is_finite() and purchases > Decimal(str(PURCHASE_SHARE)) * personnel:
+            notices.append(f'{name}: travel, equipment and other goods exceed 15% of personnel costs; '
+                           'justify them in Part B table 3.1h')
         rows.append({'file': manifest[identity].relative_to(root).as_posix(),
                      'number': identity[0], 'acronym': identity[1], 'sheet': name,
-                     'budget': budget, 'effort': effort})
+                     'budget': budget, 'effort': effort, 'requested_max': requested_max, 'cfs': bool(cfs)})
     if identities != set(manifest):
         raise ValueError(f'Workbook partner sheets do not match manifest: missing {sorted(set(manifest) - identities)}')
+    leaders = {}
+    labels = {sheet.title: sheet.title.split('-', 1)[0] for sheet in sheets}
+    if 'wp_leaders' in book.defined_names:
+        from openpyxl.utils.cell import range_boundaries
+        left, top, right, _ = range_boundaries(book.defined_names['wp_leaders'].attr_text.split('!')[1].replace('$', ''))
+        effort_sheet = book['EFFORT']
+        for column in range(left, right + 1):
+            wp, leader = effort_sheet.cell(top, column).value, effort_sheet.cell(top + 1, column).value
+            if leader in (None, ''):
+                continue
+            if wp not in (wps or []) or leader not in labels:
+                raise ValueError(f'EFFORT!{effort_sheet.cell(top + 1, column).coordinate}: unknown WP or leader; run make budget-sync')
+            leaders[wp] = labels[leader]
     for wp in wps or []:
         if wp not in leaders:
-            incomplete.append(f'{wp}: work-package leader is not identified')
+            incomplete.append(f'{wp}: work-package leader is not identified (EFFORT sheet)')
     return {'file': str(path), 'rows': rows, 'work_packages': wps or [],
-            'leaders': leaders, 'incomplete': incomplete}
+            'leaders': leaders, 'incomplete': incomplete, 'notices': notices}
+
+
+def whole(value):
+    return value.quantize(Decimal(1), ROUND_HALF_UP)
 
 
 def tex(value):

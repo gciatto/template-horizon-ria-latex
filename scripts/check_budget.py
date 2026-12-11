@@ -14,6 +14,7 @@ import sys
 from admin_data import ROOT, SCHEMA, TextValue, metadata_macros, read_manifest, read_source
 
 CENT = Decimal('0.01')
+CFS_THRESHOLD = Decimal(430000)
 ZERO = Decimal('0.00')
 INPUTS = ('personnel_eur','subcontracting_eur','travel_subsistence_eur',
           'equipment_eur','other_goods_works_services_eur','internally_invoiced_eur')
@@ -46,7 +47,7 @@ def rounded(value):
 
 def check(root=ROOT,strict=False,funding='standard',workbook=None):
     root = Path(root).resolve()
-    errors, incomplete, rows = [], [], []
+    errors, incomplete, notices, rows = [], [], [], []
     totals = defaultdict(lambda:ZERO)
     monetary_coverage = defaultdict(int)
     macros = metadata_macros(root)
@@ -55,7 +56,8 @@ def check(root=ROOT,strict=False,funding='standard',workbook=None):
         from budget_excel import read_workbook
         excel = read_workbook(workbook, root, funding)
         incomplete.extend(excel['incomplete'])
-    excel_rows = {row['file']: row['budget'] for row in excel['rows']} if excel else {}
+        notices.extend(excel['notices'])
+    excel_rows = {row['file']: row for row in excel['rows']} if excel else {}
     for path in read_manifest(root):
         source = read_source(path,macros)
         records = [r for r in source.records if r.kind == 'budget_row' and len(r.path) == 1]
@@ -83,9 +85,8 @@ def check(root=ROOT,strict=False,funding='standard',workbook=None):
                 errors.append(f'{path.name}: {key}: {error}')
         source_values = values if excel else {}
         if excel:
-            imported = {key: Decimal(value) for key,value in
-                        excel_rows[path.relative_to(root).as_posix()].items()}
-            values = imported
+            excel_row = excel_rows[path.relative_to(root).as_posix()]
+            values = {key: Decimal(value) for key,value in excel_row['budget'].items()}
         computed = {}
         # Older TeX-only budgets cover six categories. Once an extended category
         # is used, require all four so a missing cost cannot disappear into zero.
@@ -109,8 +110,12 @@ def check(root=ROOT,strict=False,funding='standard',workbook=None):
         for key,expected in computed.items():
             if key in values and values[key] != expected:
                 errors.append(f'{path.name}: {key}: entered {values[key]:.2f}, calculated {expected:.2f}')
+        if excel and excel_row['requested_max'] and 'maximum_eu_for_eligible_eur' in computed:
+            computed['requested_eu_eur'] = computed['maximum_eu_for_eligible_eur']
         effective = {**values,**computed}
-        requested = values.get('requested_eu_eur')
+        requested = effective.get('requested_eu_eur')
+        if excel and requested is not None and requested >= CFS_THRESHOLD and not excel_row['cfs']:
+            notices.append(f'{path.name}: requested EU contribution reaches EUR 430,000; budget the certificate on the financial statements (CFS)')
         if requested is None:
             incomplete.append(f'{path.name}: requested_eu_eur is not completed')
         if requested is not None:
@@ -143,7 +148,7 @@ def check(root=ROOT,strict=False,funding='standard',workbook=None):
             **({'excel':excel} if excel else {}),
             'totals':{key:format(value,'.2f') for key,value in totals.items()},
             'totals_rows_included':dict(monetary_coverage),
-            'incomplete':incomplete,'errors':errors,
+            'incomplete':incomplete,'notices':notices,'errors':errors,
             'note':('Standard RIA arithmetic for the cost categories in this template: indirect costs are 25% of personnel plus purchase costs; subcontracting and internally invoiced costs are excluded. Call-specific exceptions require adaptation.'
                     if funding=='standard' else 'Lump-sum drafting estimate: only entered numeric values and applicable additions are checked. The standard indirect-cost/reimbursement formula and work-package payment model are not inferred.'),
             'totals_note':'Totals cover the populated/calculated rows indicated for each monetary column. Funding rates are never summed.'}
@@ -179,6 +184,8 @@ def main():
         for key,value in report['totals'].items():
             count=report['totals_rows_included'][key]
             print(f'  {key}: EUR {value} ({count} row(s))')
+    for message in report['notices']:
+        print('NOTE:',message)
     for message in report['errors']:
         print('FAIL:',message)
     if report['incomplete'] and not args.strict:
