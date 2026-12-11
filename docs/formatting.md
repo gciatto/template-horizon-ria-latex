@@ -42,7 +42,10 @@ with a blank source line; additional manual vertical space is unnecessary.
 Headers, footnotes and captions may be smaller under the form's express
 exception for text other than body text. That exception does **not** apply to
 ordinary text in tables. Template tables retain 11-point text and wrap their
-contents instead of shrinking them.
+contents instead of shrinking them. Generated Excel tables are printed whole
+when their measured columns fit; otherwise Part A moves them to a landscape
+page and Part B resizes them, unless `\HEWideTables{split}` (or another mode)
+is set in `metadata.sty`.
 
 ## Page and character accounting
 

@@ -223,8 +223,18 @@ is needed for the build. Python reads literal inputs, recalculates with decimal
 arithmetic, and generates files under `build/`. Compilation does not trust
 Excel's saved formula results or rewrite the workbook. Part A receives a
 consortium summary and each participant's budget. Part B table 3.1f receives
-WP effort and totals, with leaders in bold. Wide effort tables use repeated
-panels at the normal font size. Keep table 3.1a's work plan consistent manually.
+WP effort and totals, with leaders in bold. Keep table 3.1a's work plan
+consistent manually.
+
+These generated tables are measured with the document fonts. A table that fits
+the line width (narrowing column padding to 1 mm and wrapping participant names
+if needed) is printed whole, at 11 bp. Otherwise a fallback applies:
+`landscape` (Part A default) moves it to an A4 landscape page, splitting it
+there into 11 bp column panels if it is still too wide; `resize` (Part B
+default) scales one table to the line width; `split` prints column panels at
+11 bp. Set `\HEWideTables{...}` in `metadata.sty` to override both parts. Resizing shrinks
+table text below 11 bp, which the form does not allow for ordinary table text,
+so check the call's rules before choosing it.
 
 Input regions are sheet-level defined names, so rows inserted inside a section
 in Excel are read. Keep the same WP identifiers (`WP1`, `WP2`, …) on every
