@@ -199,7 +199,7 @@
 % letting the first column wrap at spaces) it is printed in one piece.
 % Otherwise \HEWideTables{split|resize|landscape} chooses the fallback:
 % split prints the generated column panels, resize scales one table to the
-% line width, landscape moves it to an A4 landscape page (split if still wide).
+% line width, landscape moves it to an A4 landscape page (resized if still wide).
 % Defaults: landscape in Part A, resize in Part B.
 \tl_new:N \g__he_fit_mode_tl
 \tl_gset:Nx \g__he_fit_mode_tl { \str_if_eq:onTF { \HEDocumentPart } {A} {landscape} {resize} }
@@ -253,6 +253,14 @@
     { \hline #2 #3 }
   \end{#1}
 }
+\cs_new_protected:Npn \__he_fit_resize:nn #1#2 {
+  \tl_set:Nn \l__he_fit_sep_tl {2.2mm}
+  \bool_set_false:N \l__he_fit_min_bool
+  \dim_zero:N \l__he_fit_extra_dim
+  \par\noindent
+  \resizebox{\linewidth}{!}{ \__he_fit_print:nnn {tabular} {#1} {#2} }
+  \par
+}
 % #1 column count, #2 \HEFitHead/\HEFitCell/\HEFitMin measurements,
 % #3 header row, #4 body rows, #5 split fallback.
 \NewDocumentCommand{\HEFitTable}{m +m +m +m +m}{
@@ -280,17 +288,10 @@
       { \tl_set:Nn \l__he_fit_sep_tl {##1} \clist_map_break: }
   }
   \tl_if_empty:NTF \l__he_fit_sep_tl {
-    \bool_if:NTF \l__he_fit_landscape_bool { #5 } {
+    \bool_if:NTF \l__he_fit_landscape_bool { \__he_fit_resize:nn {#3} {#4} } {
       \str_case:Vn \g__he_fit_mode_tl {
         {split} { #5 }
-        {resize} {
-          \tl_set:Nn \l__he_fit_sep_tl {2.2mm}
-          \bool_set_false:N \l__he_fit_min_bool
-          \dim_zero:N \l__he_fit_extra_dim
-          \par\noindent
-          \resizebox{\linewidth}{!}{ \__he_fit_print:nnn {tabular} {#3} {#4} }
-          \par
-        }
+        {resize} { \__he_fit_resize:nn {#3} {#4} }
         {landscape} {
           \begin{HELandscape}
           \bool_set_true:N \l__he_fit_landscape_bool
