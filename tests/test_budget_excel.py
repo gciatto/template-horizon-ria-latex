@@ -210,6 +210,20 @@ class ExcelBudgetTests(unittest.TestCase):
         self.assertEqual(read_workbook(self.book, self.root)['work_packages'][-1], 'WP11')
         self.assertIn(r'A\&B\_1', table(['Partner', 'WP1'], [['A&B_1', '1']], [None]))
 
+    def test_wide_tables_carry_measurements_and_split_fallback(self):
+        from budget_excel import fitted
+        text = fitted(['Participant', 'WP1', 'Total PM'], [['1 / A&B', '2', '2']], ['2', '2'],
+                      ['%split-panel'], bold={(0, 0)})
+        self.assertTrue(text.startswith(r'\HEFitTable{3}{%'))
+        for part in (r'\HEFitHead{3}{PM}', r'\HEFitCell{2}{\textbf{2}}', r'\HEFitMin{A\&B}',
+                     r'\textbf{Total} & 2 & 2 \\ \hline', '%split-panel'):
+            self.assertIn(part, text)
+        self.complete()
+        generate(self.root, self.book, self.root / 'generated')
+        effort = (self.root / 'generated/staff-effort.tex').read_text()
+        self.assertEqual(effort.count(r'\HEFitTable{14}'), 1)  # all 12 WPs in one table
+        self.assertEqual(effort.count(r'\begin{longtable}'), 3)  # 4-WP panels as fallback
+
     def test_effort_mismatch_and_unknown_leader_fail(self):
         self.complete()
         self.edit({('effort', 0, 1): 2})
