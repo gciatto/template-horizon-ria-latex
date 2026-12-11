@@ -158,7 +158,9 @@ field is a maintainer change that also extends the checker.
 
 The filename convention is `part-a/partners/partner-N-ACRO-admin-form.tex`, with an
 unpadded positive participant number and an uppercase acronym. The initial
-partner is `partner-1-UNIBO-admin-form.tex`; its substantive information is blank.
+partner is `partner-1-COORDINATOR-admin-form.tex`. The example consortium adds
+`PARTNER-2` … `PARTNER-10` with blank administrative fields; rename, replace or
+remove them, keeping `budget.xlsx` in step.
 
 To create another blank partner and update the manifest:
 
@@ -176,28 +178,39 @@ The same partner sources feed Part A, the budget section and Part B's participan
 list. Shared proposal fields use `metadata.sty` macros. The coordinator's legal
 name is supplied through `\HECoordinator` in that metadata file.
 
-The helper also adds a pristine sheet to `budget.xlsx` and rebuilds its `total`
-and `effort` summaries, including all registered partners. It preserves existing
+The helper also adds a blank `N-ACRONYM` sheet to `budget.xlsx` and rebuilds its
+`TOTAL` and `EFFORT` summaries, including all registered partners. It preserves existing
 budget inputs. Use `--workbook path.xlsx` to select another workbook. If the
 default workbook is absent, the helper retains its TeX-only behaviour.
 Save and close the workbook before running the partner helper or `budget-sync`.
 
 ### Detailed Excel budgets
 
-The supplied `budget.xlsx` starts with `partner-1`, `total`, `effort` and
-`instructions`. The first sheet matches the initial participant in the TeX
-manifest. There is no fixed participant count: add participants with the helper
-above, which updates both the TeX manifest and Excel summaries. Its blank Excel
-scaffold is maintained under `scripts/data/`; never fill that internal copy.
+The supplied `budget.xlsx` follows the usual Horizon budget-collection layout:
+one `N-ACRONYM` sheet per participant, a `TOTAL` sheet (estimated expenditures
+and income), an `EFFORT` sheet (person-months per WP, plus WP leaders) and an
+`INSTRUCTIONS` sheet; hidden `INFO` and `Table 3.1h - Part B` sheets hold the
+reimbursement rates and the table 3.1h hints. It ships with example values for
+ten participants and twelve WPs: a coordinator shaped like a typical university
+budget and smoothly decreasing partners. Replace them. Sheets are drawn by
+`scripts/budget_workbook.py`, so there is no fixed participant count; add
+participants with the helper above. To start from a blank workbook matching the
+manifest, move `budget.xlsx` away and run
+`python3 scripts/budget_workbook.py --new budget.xlsx`.
 
-Each partner fills the yellow inputs for permanent, hired and seconded staff,
-subcontracting, equipment depreciation, other purchases, travel and WP effort.
-The workbook computes eligible costs and summaries. Set `C7` to `yes` only after
-reviewing all cost sections: unused detail rows and blank additional cost
-categories then mean confirmed zero. Unconfirmed details remain incomplete.
-WP effort requires explicit zeroes. Exactly one participant should identify
-itself as each WP's leader. Enter requested EU contributions and income sources
-explicitly. The maximum grant field is optional.
+Each participant fills ONLY the yellow cells of its sheet: country, reimbursement
+rate (100% or 70% from the list), effort per WP, subcontracting, equipment
+depreciation, other goods and services, travel, permanent/hired/seconded
+personnel, and income sources. Participant 1 sets the project duration and the
+type of action (RIA, IA or CSA); the other sheets copy them. Grey cells
+(transnational/virtual access, PCP/PPI, maximum grant amount) are optional and
+apply only when the call allows them. Answer `yes` to "Details complete?" only
+after reviewing all sections: unused rows and blank optional categories then
+mean confirmed zero; otherwise the details remain incomplete. WP effort requires
+explicit zeroes. Choose each WP's leader in the yellow row of `EFFORT`. The
+requested EU contribution defaults to the maximum; overwrite it with a number
+to request less. Excel data validation restricts inputs to the values the
+checker accepts.
 
 ```sh
 make                   # Read budget.xlsx and build both parts in both modes
@@ -217,11 +230,12 @@ consortium summary and each participant's budget. Part B table 3.1f receives
 WP effort and totals, with leaders in bold. Wide effort tables use repeated
 panels at the normal font size. Keep table 3.1a's work plan consistent manually.
 
-The partner detail areas are named Excel Tables. Extend them with table rows,
-keeping their headers and names. Add the same WP identifiers to every partner's
-effort table, then run `make budget-sync`; the next partner inherits those WP
-identifiers with empty allocations. Summary sheets are generated views: edit
-partner inputs and the funding profile in `total!C2`, not summary formulas.
+Input regions are sheet-level defined names, so rows inserted inside a section
+in Excel are read. Keep the same WP identifiers (`WP1`, `WP2`, …) on every
+partner sheet; clear a label to drop a WP, then run `make budget-sync`. Each
+sheet holds twelve WP rows; a new partner inherits the WP identifiers with empty
+allocations. Summary sheets are generated views: edit partner inputs, WP leaders
+and the funding model in `TOTAL!B2`, not summary formulas.
 Partner numbers/acronyms must match the TeX manifest. Country and duration should
 agree with the administrative sources and `metadata.sty`.
 
@@ -230,10 +244,10 @@ fails validation. Editable numeric inputs must be literal numbers; formula cells
 in the detail areas are calculations. Unknown values produce visible `pending`
 placeholders in the generated tables.
 
-For lump-sum estimates, select `lump-sum` in `total!C2`, replace each partner's
-`C21` formula with an explicit indirect-cost estimate (or clear it while
-drafting), and run with `FUNDING=lump-sum`. Requested contributions remain
-explicit inputs. The workflow does not infer lump-sum awards or WP payments.
+For lump-sum estimates, select `lump-sum` in `TOTAL!B2`, replace each partner's
+indirect-cost formula (`C16`) with an explicit estimate (or clear it while
+drafting), enter each requested contribution as a number, and run with
+`FUNDING=lump-sum`. The workflow does not infer lump-sum awards or WP payments.
 Verify cost eligibility, rates and extra categories against the actual call.
 
 For the TeX-only workflow, enter EUR amounts as decimals without currency symbols or thousands separators,

@@ -21,11 +21,11 @@ the requested change.
   administrative records and budget. `part-a/partners/participants.tex` is the ordered
   manifest used by Part A, the budget section and Part B's participant list.
 - `part-a/ethics/` contains editable questions and assessment narratives.
-- `budget.xlsx` contains `partner-N` sheets plus generated `total`/`effort` views
-  and instructions. `scripts/add_partner.py` extends both representations from
-  pristine scaffolds. Excel mode is the Make default; `BUDGET_XLSX=` retains
-  TeX-only budgets. Generated TeX stays under `build/`; never copy filled partner
-  data into `scripts/data/budget-template.xlsx`.
+- `budget.xlsx` contains `N-ACRONYM` partner sheets plus generated `TOTAL`/`EFFORT`
+  views, hidden helpers and instructions. `scripts/budget_workbook.py` draws every
+  sheet, so `scripts/add_partner.py` extends both representations from pristine
+  layouts. Excel mode is the Make default; `BUDGET_XLSX=` retains TeX-only
+  budgets. Generated TeX stays under `build/`.
 - `part-b.tex`, `part-b/sections/` and `part-b/tables/` contain the technical description.
   The rendered component is named **Part B**.
 - `he-ria26.sty` owns shared typography, layout, headings and guidance;
@@ -80,8 +80,9 @@ the requested change.
 - Use decimal arithmetic for money, validate each partner separately, and
   distinguish supplied values, calculated expectations and incomplete totals.
   Do not apply standard reimbursement formulas to lump-sum awards automatically.
-- Preserve the pristine blank scaffold used by `add_partner.py`. Creating a
-  partner must not clone another partner's completed personal or budget data.
+- Keep partner sheets drawn from code and the pristine TeX scaffold used by
+  `add_partner.py`. Creating a partner must not clone another partner's
+  completed personal or budget data.
 
 ## Build and validation
 

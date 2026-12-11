@@ -169,20 +169,27 @@ Make reads `budget.xlsx` by default. See the README for partner creation,
 table extension, profile selection and `BUDGET_XLSX=` for TeX-only mode.
 Excel and Python use the same calculation policy:
 
-- Personnel: sum annual cost / 12 × project PM, rounded to cents per row.
-  The displayed average PM cost is diagnostic; it is not rounded and multiplied
-  back into the budget. Total staff PM must equal allocated WP PM.
-- Travel: trips × people × cost per person per trip, rounded per row.
-- Equipment: purchase cost × min(use months, depreciation months) /
-  depreciation months × project share, rounded per row. Depreciation months
-  must be positive and the share must be between zero and one.
-- Subcontracting and other purchases: sum supplied eligible amounts.
+- Personnel: average PM cost = Σ(yearly cost / 12 × PM) / staff PM, rounded
+  to 6 decimals and then up to the cent; personnel costs = average × WP effort,
+  rounded to whole euros. Total staff PM must equal allocated WP PM.
+- Travel: travels × persons × cost per travel and person.
+- Equipment: total cost / depreciation months × min(use months, depreciation
+  months) × % use; the section total is rounded to whole euros. Depreciation
+  months are positive whole numbers and % use is between 0% and 100%.
+- Subcontracting and other goods: sum supplied eligible amounts. Rows still
+  carrying a placeholder description, or lacking a WP/task, stay incomplete.
+- Indirect costs: 25% of personnel, travel, equipment and other goods, rounded
+  to cents. Requested EU contribution: the maximum unless a number is entered.
+- Notices (not errors): travel + equipment + other goods above 15% of
+  personnel costs call for Part B table 3.1h; a requested contribution of
+  EUR 430,000 or more calls for a budgeted certificate on the financial
+  statements (CFS).
 
-Until a partner confirms `C7=yes`, its detail totals remain unknown. Confirmation
+Until a partner answers `yes` to "Details complete?", its detail totals remain unknown. Confirmation
 means unused rows and blank optional cost categories are known zeroes; partially
 filled rows remain incomplete. Income inputs and WP allocations still require
 explicit values. The report records unfinished detail rows and WP leaders.
-Python reads named detail tables and literal inputs, not cached formula totals.
+Python reads the named input regions and literal inputs, not cached formula totals.
 
 ## Reports and commands
 
