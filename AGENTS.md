@@ -33,7 +33,10 @@ the requested change.
 - `bibliography.bib` holds references; `he-ria26.bst` preserves the compact
   numeric ERC formatting policy. Keep one example in the generic template;
   add relevant sources when drafting a proposal.
-- `scripts/`, `Makefile`, `tests/` and `.github/workflows/build.yml` own automation.
+- `scripts/`, `Makefile`, `tests/`, `.github/workflows/build.yml` and
+  `.github/scripts/` own automation. Keep the workflow declarative: shell logic
+  goes in `scripts/` if useful to authors on any OS, otherwise (including
+  OS-specific setup) in `.github/scripts/`.
   Internal schemas/scaffolds under `scripts/data/` are maintained with the tools.
 
 ## Proposal content and presentation
