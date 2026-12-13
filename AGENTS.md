@@ -111,13 +111,18 @@ the requested change.
 - Inspect affected rendered pages after layout/content changes. Check both modes
   for guidance changes and both profiles for funding changes. Finish distribution
   builds with `FUNDING` unset so previews use standard RIA.
-- `make dist` validates and packages all four PDFs, sources and reports.
+- `make dist` runs `make ci`, then packages all four PDFs, sources, reports and
+  the check summary.
   Preserve UTC version format `YYYY.MM.DD-hh-mm` and existing-release guards.
-- `make ci` runs independent checks to completion and retains per-check logs,
-  JSON results and a Markdown summary under `build/ci/`. Keep failures visible:
-  skipped or unfinished checks must never be reported as passed.
-- GitHub Actions builds and uploads PDFs/logs on every branch and pull request.
-  Publish releases only after a successful push/manual build of `master`.
+- `make ci` runs the regression tests first; the other checks require them and
+  then run to completion independently. It retains per-check logs, JSON results
+  and a Markdown summary (with every problem, warning and unfinished item) under
+  `build/ci/`. Keep failures visible: skipped or unfinished checks must never be
+  reported as passed.
+- GitHub Actions runs the tests as a separate prerequisite job, then builds and
+  uploads PDFs/logs on every branch and pull request. Publish releases only after
+  a successful push/manual build of `master`; the release notes are that build's
+  check summary.
   Preserve failure summaries and log uploads even when a check fails.
 - Edit sources, not generated files in `build/` or `dist/`. Keep `.gitignore`
   aligned with generated outputs while retaining authored figures and sources.

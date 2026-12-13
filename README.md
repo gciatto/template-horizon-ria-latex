@@ -62,7 +62,7 @@ make check-work-plan # Check the work plan and its effort; write its reports und
 make strict          # Also require complete administrative data
 make test            # Run regression tests
 make ci              # Run all CI checks with individual logs and a summary
-make dist            # Validate and create dated release assets
+make dist            # Run make ci, then create dated release assets
 ```
 
 `make check` accepts unfinished fields and reports them as drafting reminders.
@@ -417,9 +417,11 @@ make dist VERSION=2026.11.25-12-30
 ```
 
 Versions use **`YYYY.MM.DD-hh-mm`**, in 24-hour UTC, without a `v` prefix.
-A release contains the source ZIP, all four PDFs, validation reports and SHA-256
-hashes. GitHub Actions runs on pushes to every branch, pull requests and manual
-runs. Its behaviour is:
+A release contains the source ZIP, all four PDFs, validation reports, the check
+summary (`…-checks.md`) and SHA-256 hashes; the release notes repeat that
+summary. GitHub Actions runs on pushes to every branch, pull requests and manual
+runs. A first, quick job runs the regression tests; the build starts only if
+they pass. Its behaviour is:
 
 | Run | Build and validate | PDF/log artifacts | Dated GitHub release |
 | --- | --- | --- | --- |
@@ -427,12 +429,16 @@ runs. Its behaviour is:
 | Push or manual run on any other branch | Yes | Yes | No |
 | Pull request | Yes | Yes | No |
 
-Each run summary shows the status and duration of the four PDF builds,
-administrative and budget checks, both clean-PDF checks and regression tests.
-It also reports page counts and unfinished-field totals, links to downloadable
-PDFs/logs, and includes expandable excerpts for failed checks. Independent checks
-continue after failures; checks needing a failed compilation are marked skipped.
-Failures still fail the job and prevent a release.
+Each run summary shows the status and duration of the regression tests, the
+four PDF builds, the administrative, budget and work-plan checks and both
+clean-PDF checks, with page counts and test totals. A findings section lists
+every problem (❌), warning (⚠️, including skipped tests and budget notices) and
+unfinished item (collapsed per check), then the passed checks. The summary
+links to downloadable PDFs/logs and includes expandable excerpts for failed
+checks. The tests run first and the other checks require them; after that,
+independent checks continue after failures, and checks needing a failed
+compilation are marked skipped. Failures still fail the job and prevent a
+release.
 
 The logs artifact retains command output, LaTeX/BibTeX logs and JSON reports,
 including on failed runs. Artifacts are kept for 30 days. Existing releases are
@@ -448,7 +454,8 @@ separately alongside that source ZIP.
 Run `make ci` locally to use the same check runner. Its report is
 `build/ci/summary.md`, with structured results in `build/ci/results.json` and
 one log per check. CI creates release packages only on `master`; `make dist`
-remains available locally to validate and package any checkout.
+(which runs `make ci` first) remains available locally to validate and package
+any checkout.
 
 `.gitignore` excludes build/release directories, generated document PDFs,
 LaTeX auxiliary files, Python caches and editor leftovers. Authored figures,

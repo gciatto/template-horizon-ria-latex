@@ -130,13 +130,18 @@ includes each figure with a numbered caption:
 
 | Figure | Place | Content |
 | --- | --- | --- |
-| `gantt-wps` | 3.1, Timing and interrelationships | Work packages with deliverables (● first version, ○ primed revisions) and milestones (dashed) |
-| `gantt-tasks` | 3.1 | Tasks under their work packages, with each deliverable on its producing task active in that month |
+| `gantt-wps` | 3.1, Timing and interrelationships | Work-package bars with deliverables (● first version, ○ primed revisions) and milestones (dashed) |
+| `gantt-tasks` | 3.1 | Task bars under their work-package bars, with each deliverable on its producing task active in that month |
 | `pert-wps` | 3.1 | Work packages linked when a task depends (`after`) on another work package's task; work packages without such links are drawn as bands |
-| `partner-map` | 3.2, Complementarity and contributions | Participants placed by `\HEPartnerLocation`, labelled with number, short name and Part A town, coloured by Part A organisation type; the coordinator is a star |
+| `partner-map` | 3.2, Complementarity and contributions | Participants placed by `\HEPartnerLocation`, labelled with number, short name and Part A town; the marker shape is the Part A organisation type |
 
-Gantt and PERT charts are TikZ in the document fonts; a long task chart is
-split into several pictures that may break across pages. The map needs
+Every figure colours participants the same way: one colour per participant in
+Part A order, then one per declared group, with a legend by short name (a group
+lists its members). Gantt bars and PERT nodes take their leader's colour; map
+markers their participant's. Each bar carries its work-package or task name,
+inside the bar when it fits and beside it otherwise; shorten a title that fits
+neither. Gantt and PERT charts are TikZ in the document fonts; a long task chart
+is split into several pictures that may break across pages. The map needs
 matplotlib and cartopy (`requirements.txt`, installed into `.venv` by
 default) and downloads Natural Earth coastlines on first use; it is redrawn
 only when the located participants change. Coordinates are typed in
