@@ -73,6 +73,7 @@ class AdminLayoutTests(unittest.TestCase):
                       + r'\usepackage[' + options + r']{he-ria26}' + '\n'
                       + r'\usepackage{he-admin26}' + '\n'
                       + (r'\HEAIUseDeclarationtrue\renewcommand{\HEAIUseDeclarationFile}{ai-use}' + '\n'
+                         + r'\HEAcronymExpansion{\HEInitial{X}PANSION \HEInitial{P}ROBE}' + '\n'
                          if part == 'B' else '')
                       + r'\begin{document}' + '\n' + contents + '\n'
                       + (r'\ADeclaration{10}{LUMPSUMONLYMARKER}{yes}' if part == 'A' else '')
@@ -106,9 +107,17 @@ class AdminLayoutTests(unittest.TestCase):
     def test_ai_use_declaration_is_a_part_b_title_footnote(self):
         part_b, _ = self.results[('B', 'standard')]
         part_a, _ = self.results[('A', 'standard')]
-        self.assertRegex(part_b, r'(?m)PROPOSAL1$')  # footnote mark on the title
+        self.assertRegex(part_b, r'(?m)PROBE1$')  # footnote mark on the title
         self.assertRegex(part_b, r'(?m)^1\s*AIDECLARATIONPROBE')  # footnote 1 holds the file
         self.assertNotIn('AIDECLARATIONPROBE', part_a)
+
+    def test_acronym_expansion_replaces_the_part_b_title(self):
+        part_b, _ = self.results[('B', 'standard')]
+        part_a, _ = self.results[('A', 'standard')]
+        self.assertRegex(part_b, r'ACRONYM – XPANSION PROBE')
+        squash = lambda text: ''.join(text.upper().split())  # small caps may split words
+        self.assertNotIn('TITLEOFTHEPROPOSAL', squash(part_b))
+        self.assertIn('TITLEOFTHEPROPOSAL', squash(part_a))
 
     def test_administrative_content_and_enum_values_render_once(self):
         text, metadata = self.results[('A', 'standard')]
