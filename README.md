@@ -409,6 +409,12 @@ shows guidance. Hide it with `[part-a,final]` in Part A's `he-ria26` package opt
 or `[final]` in Part B. Direct compilation takes the funding fallback from
 `metadata.sty`; the supplied fallback is `standard`.
 
+Every included `.tex` file starts with a `% !TEX root = …` comment, so
+TeXShop, TeXworks, TeXstudio, LaTeX Workshop, LaTeXTools and vimtex compile
+the right main document from any open file. Partner files, shared by both
+parts, point to `part-a.tex`. Keep that line when copying a file; Overleaf
+ignores it and uses the project's main document setting.
+
 For local direct compilation, use `latexmk -pdf part-a.tex` or
 `latexmk -pdf part-b.tex`. The supplied `.latexmkrc` selects pdfLaTeX/BibTeX
 and disables shell escape. Make remains the entry point for field, budget and
