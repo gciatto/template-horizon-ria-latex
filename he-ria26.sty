@@ -203,11 +203,15 @@
 \providecommand{\theHhetable}{\arabic{hetable}}
 \crefname{hetable}{table}{tables}
 \Crefname{hetable}{Table}{Tables}
-\NewDocumentCommand{\HETableTitle}{m m}{%
+% \HETableTitle[note]{3.1x}{Title}: an optional note follows the title in brackets.
+\NewDocumentCommand{\HETableTitle}{o m m}{%
   \par\Needspace{5\baselineskip}\vspace{5bp}%
-  \renewcommand{\he@tablelabel}{#1}\refstepcounter{hetable}%
-  \def\@currentlabelname{#2}%
-  \noindent\textbf{Table #1:\quad #2}\par\nobreak\vspace{3bp}}
+  \renewcommand{\he@tablelabel}{#2}\refstepcounter{hetable}%
+  \def\@currentlabelname{#3}%
+  \noindent\textbf{Table #2:\quad #3}\IfValueT{#1}{ (#1)}\par\nobreak\vspace{3bp}}
+% A remark between a table title and its table.
+\NewDocumentCommand{\HETableRemark}{+m}{%
+  \par\noindent\textit{Remark:} #1\par\nobreak\vspace{3bp}}
 \NewDocumentCommand{\HECanvasCell}{m +m +m}{%
   \begin{tcolorbox}[enhanced,colback=white,colframe=HECanvasBlue,
     colbacktitle=HECanvasBlue,coltitle=white,boxrule=0.7bp,arc=0pt,

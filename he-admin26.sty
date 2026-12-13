@@ -292,8 +292,8 @@
   }
   \use:x { \exp_not:N \begin{#1} { \exp_not:V \l__he_fit_spec_tl } }
   \str_if_eq:nnTF {#1} {longtable}
-    { \hline #2 \endfirsthead \hline #2 \endhead #3 }
-    { \hline #2 #3 }
+    { \hline \rowcolor{HETableGrey} #2 \endfirsthead \hline \rowcolor{HETableGrey} #2 \endhead #3 }
+    { \hline \rowcolor{HETableGrey} #2 #3 }
   \end{#1}
 }
 \cs_new_protected:Npn \__he_fit_resize:nn #1#2 {
@@ -363,11 +363,11 @@
     \tl_gclear:N \g_he_admin_rows_tl
     \input{part-a/partners/participants.tex}
     \begin{longtable}{|L{11mm}|L{30mm}|L{\dimexpr\linewidth-58mm-8\tabcolsep-5\arrayrulewidth\relax}|L{17mm}|}
-      \hline
+      \hline \rowcolor{HETableGrey}
       \textbf{No.\,*} & \textbf{Short~name} & \textbf{Participant~organisation~name} & \textbf{Country}
       \\ \hline
       \endfirsthead
-      \hline
+      \hline \rowcolor{HETableGrey}
       \textbf{No.\,*} & \textbf{Short~name} & \textbf{Participant~organisation~name} & \textbf{Country}
       \\ \hline
       \endhead

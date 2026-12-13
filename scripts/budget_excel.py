@@ -236,7 +236,7 @@ def table(headers, rows, totals, *, money=False, bold=None):
     width = (180 - 58 - 2 * (count + 1) * 2.2) / count
     columns = '|L{58mm}|' + (f'>{{\\raggedleft\\arraybackslash}}p{{{width - 0.8:.2f}mm}}|' * count)
     head, body = cells(headers, rows, totals, money=money, bold=bold)
-    heading = ' & '.join(head) + r' \\ \hline'
+    heading = r'\rowcolor{HETableGrey} ' + ' & '.join(head) + r' \\ \hline'
     lines = [r'\begingroup\setlength{\tabcolsep}{2.2mm}', r'\begin{longtable}{' + columns + '}',
              r'\hline', heading, r'\endfirsthead', r'\hline', heading, r'\endhead']
     lines.extend(' & '.join(values) + r' \\ \hline' for values in body)
