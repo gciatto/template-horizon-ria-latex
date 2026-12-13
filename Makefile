@@ -102,7 +102,7 @@ help:
 	@echo "make check-budget    Check partner budgets and consortium totals"
 	@echo "make BUDGET_XLSX=budget.xlsx  Read Excel budgets and staff effort for both parts"
 	@echo "make budget-tables BUDGET_XLSX=budget.xlsx  Export standalone LaTeX tables"
-	@echo "make budget-sync     Rebuild Excel summaries after changing work packages"
+	@echo "make budget-sync     Copy work packages and leaders from the work plan into Excel"
 	@echo "make strict          Also require completed administrative/budget fields"
 	@echo "make test            Run layout, validation, build and packaging tests"
 	@echo "make ci              Run every CI check, with logs and a Markdown summary"

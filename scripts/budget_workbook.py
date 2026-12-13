@@ -453,15 +453,19 @@ def funding_profile(book):
     return book['TOTAL']['B2'].value or 'standard'
 
 
-def summary(book):
-    """Rebuild TOTAL, EFFORT and the helper sheets; partner inputs are untouched."""
+def summary(book, leaders=None):
+    """Rebuild TOTAL, EFFORT and the helper sheets; partner inputs are untouched.
+
+    `leaders` maps WP to a partner sheet title; by default the EFFORT row is kept.
+    """
     from openpyxl.utils import get_column_letter
     from openpyxl.workbook.defined_name import DefinedName
     sheets = partners(book) if 'TOTAL' in book and 'HE_BUDGET_VERSION' in book.defined_names else \
         sorted((s for s in book if s.title not in SUMMARIES), key=lambda s: int(s.title.split('-')[0]))
     profile = book['TOTAL']['B2'].value if 'TOTAL' in book else None
-    leaders = {}
-    if 'EFFORT' in book:
+    keep = leaders is None
+    leaders = dict(leaders or {})
+    if keep and 'EFFORT' in book:
         effort = book['EFFORT']
         for column in range(2, effort.max_column + 1):
             if effort.cell(1, column).value:
@@ -609,7 +613,7 @@ INSTRUCTIONS = [
     'Participant 1 sets the project duration and type of action; the other sheets copy them. Choose the reimbursement rate from the list.',
     'Set "Details complete?" to yes only after reviewing every section: unused rows and blank optional categories then mean zero.',
     'Personnel: list people under permanent, hired or seconded staff, with eligible yearly cost and project person-months. The average PM cost is the total cost divided by total PM, rounded up to the cent; personnel costs are that average times the WP effort, rounded to whole euros.',
-    'Effort distribution: allocate the same person-months across work packages; enter 0 for a WP without effort. Choose one leader per WP in the EFFORT sheet.',
+    'Effort distribution: allocate the same person-months across work packages; enter 0 for a WP without effort. Work packages and their leaders come from the Part B work plan (part-b/work-plan/): run make budget-sync after changing them.',
     'Equipment: eligible cost = total cost / depreciation months x months of use x % use, using the depreciation period when use is longer; the section total is rounded to whole euros.',
     'Travel: number of travels x number of persons x cost per travel and person. Replace "Other" with a description before using those rows.',
     'Other goods: replace the yellow placeholder descriptions before entering costs. A certificate on the financial statements (CFS) is needed when the requested EU contribution reaches EUR 430,000.',
@@ -623,7 +627,28 @@ INSTRUCTIONS = [
 ]
 
 
-def new_workbook(participants, wps=None, funding='standard'):
+def apply_work_packages(book, wps):
+    """Label every partner's effort rows with `wps`, keeping entered person-months by row."""
+    for sheet in partners(book):
+        rows = resolve(sheet, 'effort')
+        if len(wps) > len(rows):
+            raise ValueError(f'{sheet.title}: {len(wps)} work packages exceed its {len(rows)} effort rows')
+        for index, (label, value) in enumerate(rows):
+            if index >= len(wps) and value.value not in (None, ''):
+                raise ValueError(f'{sheet.title}!{value.coordinate}: person-months for {label.value}, '
+                                 'which the work plan no longer has; clear them first')
+            label.value = wps[index] if index < len(wps) else None
+
+
+def work_plan_layout(root):
+    """(work packages, leader sheets) from part-b/work-plan/, or None without a work plan."""
+    import work_plan
+    if not (Path(root) / work_plan.MANIFEST).exists():
+        return None
+    return work_plan.budget_layout(work_plan.read(root))
+
+
+def new_workbook(participants, wps=None, funding='standard', leaders=None):
     """Create a blank workbook for (number, acronym) participants."""
     from openpyxl import Workbook
     book = Workbook()
@@ -633,7 +658,7 @@ def new_workbook(participants, wps=None, funding='standard'):
     for number, acronym in sorted(participants):
         sheet = partner_sheet(book, number, acronym, wps, funding == 'lump-sum', first)
         first = first or sheet.title
-    summary(book)
+    summary(book, leaders)
     book['TOTAL']['B2'] = funding
     return book
 
@@ -680,21 +705,25 @@ def save(book, path):
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description='Refresh TOTAL/EFFORT, or create a blank workbook from the partner manifest.')
+    parser = argparse.ArgumentParser(description='Refresh TOTAL/EFFORT with the work packages and leaders of '
+                                                 'part-b/work-plan/, or create a blank workbook from the partner manifest.')
     parser.add_argument('workbook', type=Path)
     parser.add_argument('--new', action='store_true', help='create a blank workbook for part-a/partners/participants.tex')
     parser.add_argument('--funding', choices=('standard', 'lump-sum'), default='standard')
     args = parser.parse_args()
     try:
+        from admin_data import PARTNER_NAME, ROOT, read_manifest
+        wps, leaders = work_plan_layout(ROOT) or (None, None)
         if args.new:
-            from admin_data import PARTNER_NAME, ROOT, read_manifest
             if args.workbook.exists():
                 raise ValueError(f'{args.workbook} exists; move it away first')
             found = [PARTNER_NAME.fullmatch(path.name).groups() for path in read_manifest(ROOT)]
-            book = new_workbook([(int(number), acronym) for number, acronym in found], funding=args.funding)
+            book = new_workbook([(int(number), acronym) for number, acronym in found], wps, args.funding, leaders)
         else:
             book = load(args.workbook)
-            summary(book)
+            if wps is not None:
+                apply_work_packages(book, wps)
+            summary(book, leaders)
         save(book, args.workbook)
     except (OSError, ValueError) as error:
         parser.error(str(error))
