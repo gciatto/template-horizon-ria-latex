@@ -80,7 +80,7 @@ class ExcelBudgetTests(unittest.TestCase):
         output = self.root / 'generated'
         generate(self.root, self.book, output)
         self.assertIn('350.00', (output / 'overall-budget.tex').read_text())
-        self.assertIn(r'\textbf{1}', (output / 'staff-effort.tex').read_text())
+        self.assertIn(r'\HELeaderEffort{1}', (output / 'staff-effort.tex').read_text())
 
     def test_reference_rounding_of_personnel_and_equipment(self):
         self.complete()
@@ -210,12 +210,21 @@ class ExcelBudgetTests(unittest.TestCase):
         self.assertEqual(read_workbook(self.book, self.root)['work_packages'][-1], 'WP11')
         self.assertIn(r'A\&B\_1', table(['Partner', 'WP1'], [['A&B_1', '1']], [None]))
 
+    def test_effort_marks_entered_zeros_but_not_blanks(self):
+        from budget_excel import cells
+        _, body = cells(['Participant', 'WP1', 'WP2', 'WP3'], [['1 / A', '0', None, '0.0']], [None] * 3,
+                        bold={(0, 0)}, zeros=True)
+        self.assertEqual(body[0][1:], [r'\HELeaderEffort{\HEZeroEffort{0}}', r'\HEPlaceholder{pending}',
+                                       r'\HEZeroEffort{0}'])
+        _, body = cells(['Participant / EUR', 'Travel'], [['1 / A', '0']], [None], money=True)
+        self.assertEqual(body[0][1], '0.00')  # money tables are not marked
+
     def test_wide_tables_carry_measurements_and_split_fallback(self):
         from budget_excel import fitted
         text = fitted(['Participant', 'WP1', 'Total PM'], [['1 / A&B', '2', '2']], ['2', '2'],
                       ['%split-panel'], bold={(0, 0)})
         self.assertTrue(text.startswith(r'\HEFitTable{3}{%'))
-        for part in (r'\HEFitHead{3}{PM}', r'\HEFitCell{2}{\textbf{2}}', r'\HEFitMin{A\&B}',
+        for part in (r'\HEFitHead{3}{PM}', r'\HEFitCell{2}{\HELeaderEffort{2}}', r'\HEFitMin{A\&B}',
                      r'\textbf{Total} & 2 & 2 \\ \hline', '%split-panel'):
             self.assertIn(part, text)
         self.complete()
