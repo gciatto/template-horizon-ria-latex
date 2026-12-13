@@ -1,0 +1,45 @@
+\begin{HEWorkPackage}{wp:platform}{
+  title={Integration platform},
+  lead=PARTNER-6,
+  objectives={\HEPlaceholder{State the objectives of this work package.}},
+}
+\begin{HETask}{task:architecture}{
+  title={Reference architecture},
+  lead=PARTNER-6,
+  participants={PARTNER-5, PARTNER-7},
+  months={9-15},
+  after={task:use-cases},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\begin{HETask}{task:development}{
+  title={Platform development},
+  lead=PARTNER-7,
+  participants={PARTNER-4, PARTNER-6},
+  months={12-30},
+  after={task:architecture, task:representation},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\begin{HETask}{task:release}{
+  title={Release and maintenance},
+  lead=PARTNER-6,
+  participants={PARTNER-7},
+  months={24-33},
+  after={task:development},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\HEDeliverable{del:architecture}{
+  title={Reference architecture},
+  description={Components, interfaces and deployment},
+  lead=PARTNER-6, type=R, dissemination=PU, month=15,
+  tasks={task:architecture},
+}
+\HEDeliverable{del:platform}{
+  title={Integrated platform},
+  description={Released prototype of the integrated platform},
+  lead=PARTNER-7, type=DEM, dissemination=PU, month=24, updates={33},
+  tasks={task:development, task:release},
+}
+\end{HEWorkPackage}

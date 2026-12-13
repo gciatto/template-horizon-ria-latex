@@ -1,0 +1,55 @@
+% One work package per file. The first argument of each item is a label:
+% \ref{wp:management} prints WP1, \ref{task:coordination} prints T1.1.
+% months: one or more month ranges from project start, e.g. {1-6, 18-24}.
+\begin{HEWorkPackage}{wp:management}{
+  title={Project management and coordination},
+  lead=COORDINATOR,
+  objectives={\HEPlaceholder{State the objectives of this work package.}},
+}
+\begin{HETask}{task:coordination}{
+  title={Coordination, meetings and reporting},
+  lead=COORDINATOR,
+  participants={PARTNER-2, PARTNER-3, PARTNER-4, PARTNER-5, PARTNER-6,
+                PARTNER-7, PARTNER-8, PARTNER-9, PARTNER-10},
+  months={1-36},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\begin{HETask}{task:data-management}{
+  title={Data management},
+  lead=PARTNER-2,
+  participants={COORDINATOR, PARTNER-8},
+  months={1-36},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\begin{HETask}{task:ethics}{
+  title={Ethics and quality assurance},
+  lead=COORDINATOR,
+  participants={PARTNER-9},
+  months={1-36},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+% type: R, DEM, DEC, DATA, DMP, ETHICS, SECURITY or OTHER.
+% dissemination: PU, SEN, R-UE/EU-R, C-UE/EU-C or S-UE/EU-S.
+% month: delivery month; updates: months of later revisions; tasks: producers.
+\HEDeliverable{del:handbook}{
+  title={Project handbook},
+  description={Governance, procedures and quality rules},
+  lead=COORDINATOR, type=R, dissemination=SEN, month=3,
+  tasks={task:coordination},
+}
+\HEDeliverable{del:dmp}{
+  title={Data management plan},
+  description={Data sets, FAIR measures and access rules},
+  lead=PARTNER-2, type=DMP, dissemination=PU, month=6, updates={18, 36},
+  tasks={task:data-management},
+}
+\HEDeliverable{del:ethics}{
+  title={Ethics requirements},
+  description={Ethics procedures and approvals},
+  lead=COORDINATOR, type=ETHICS, dissemination=SEN, month=4,
+  tasks={task:ethics},
+}
+\end{HEWorkPackage}

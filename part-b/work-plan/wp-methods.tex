@@ -1,0 +1,46 @@
+\begin{HEWorkPackage}{wp:methods}{
+  title={Core methods},
+  lead=PARTNER-3,
+  objectives={\HEPlaceholder{State the objectives of this work package.}},
+}
+\begin{HETask}{task:representation}{
+  title={Knowledge representation},
+  lead=PARTNER-3,
+  participants={PARTNER-4, PARTNER-5},
+  months={6-24},
+  after={task:requirements},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+% A task may pause: list each active period.
+\begin{HETask}{task:learning}{
+  title={Learning methods},
+  lead=PARTNER-4,
+  participants={PARTNER-3, PARTNER-7},
+  months={6-18, 24-30},
+  after={task:kpis},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\begin{HETask}{task:verification}{
+  title={Reasoning and verification},
+  lead=PARTNER-5,
+  participants={PARTNER-3, PARTNER-6},
+  months={10-30},
+  after={task:representation},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\HEDeliverable{del:methods}{
+  title={Core methods},
+  description={Representation and learning methods, with evaluation},
+  lead=PARTNER-3, type=OTHER, dissemination=PU, month=18, updates={30},
+  tasks={task:representation, task:learning},
+}
+\HEDeliverable{del:verification}{
+  title={Verification toolkit},
+  description={Reasoning and verification software},
+  lead=PARTNER-5, type=OTHER, dissemination=PU, month=30,
+  tasks={task:verification},
+}
+\end{HEWorkPackage}

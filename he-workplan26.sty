@@ -1,0 +1,299 @@
+\NeedsTeXFormat{LaTeX2e}[2022-06-01]
+\ProvidesPackage{he-workplan26}[2026/12/13 Horizon Europe work plan: tables 3.1a-3.1d]
+\RequirePackage{he-admin26}
+
+% The work plan lives in part-b/work-plan/: an ordered manifest (work-plan.tex)
+% inputs one file per work package and the milestones. Identifiers are numbered
+% from document order (WP1, T1.1, D1.1, MS1); the first argument of every item
+% is an ordinary label, so \ref{task:dmp} prints T1.1.
+%
+% The manifest is read twice: a silent collection pass (labels, rows of tables
+% 3.1a, 3.1c and 3.1d, inferred work-package spans) and the typesetting pass of
+% table 3.1b. scripts/work_plan.py reads the same sources for checks and figures.
+\ExplSyntaxOn
+\tl_const:Nn \c__he_wp_manifest_tl {part-b/work-plan/work-plan.tex}
+\bool_new:N \l__he_wp_collect_bool
+\bool_new:N \g__he_wp_collected_bool
+\int_new:N \g__he_wp_int
+\int_new:N \g__he_wp_task_int
+\int_new:N \g__he_wp_del_int
+\int_new:N \g__he_wp_ms_int
+\int_new:N \g__he_wp_start_int
+\int_new:N \g__he_wp_end_int
+\int_new:N \l__he_wp_a_int
+\int_new:N \l__he_wp_b_int
+\prop_new:N \g__he_wp_ids_prop
+\prop_new:N \g__he_wp_groups_prop
+\tl_new:N \g__he_wp_rows_tl
+\tl_new:N \g__he_wp_ms_rows_tl
+\seq_new:N \g__he_wp_del_seq
+\tl_new:N \l__he_wp_id_tl
+\tl_new:N \l__he_wp_tmp_tl
+\tl_new:N \l__he_wp_spec_tl
+\fp_new:N \l__he_wp_sum_fp
+\box_new:N \l__he_wp_box
+\seq_new:N \l__he_wp_seq
+
+% Every key of every item; scripts/work_plan.py rejects keys an item does not use.
+\clist_const:Nn \c__he_wp_keys_clist
+  {title, lead, participants, months, after, objectives, type, dissemination,
+   month, updates, tasks, description, wps, verification}
+\clist_map_inline:Nn \c__he_wp_keys_clist { \tl_new:c { l__he_wp_#1_tl } }
+\keys_define:nn { he/workplan } {
+  title .tl_set:N = \l__he_wp_title_tl,
+  lead .tl_set:N = \l__he_wp_lead_tl,
+  participants .clist_set:N = \l__he_wp_participants_tl,
+  months .clist_set:N = \l__he_wp_months_tl,
+  after .clist_set:N = \l__he_wp_after_tl,
+  objectives .tl_set:N = \l__he_wp_objectives_tl,
+  type .tl_set:N = \l__he_wp_type_tl,
+  dissemination .tl_set:N = \l__he_wp_dissemination_tl,
+  month .tl_set:N = \l__he_wp_month_tl,
+  updates .clist_set:N = \l__he_wp_updates_tl,
+  tasks .clist_set:N = \l__he_wp_tasks_tl,
+  description .tl_set:N = \l__he_wp_description_tl,
+  wps .clist_set:N = \l__he_wp_wps_tl,
+  verification .tl_set:N = \l__he_wp_verification_tl,
+}
+\cs_new_protected:Npn \__he_wp_keys:n #1 {
+  \clist_map_inline:Nn \c__he_wp_keys_clist { \tl_clear:c { l__he_wp_##1_tl } }
+  \keys_set:nn { he/workplan } {#1}
+}
+% Blank values print as visible placeholders.
+\cs_new:Npn \__he_wp_or:Nn #1#2 { \tl_if_blank:VTF #1 { \exp_not:n { \HEPlaceholder {#2} } } { \exp_not:V #1 } }
+% Labels are written immediately: the collection pass is typeset into a box
+% that is discarded, which would drop ordinary (delayed) \label writes.
+\cs_new_protected:Npn \__he_wp_label:nn #1#2 {
+  \prop_gput:Nnx \g__he_wp_ids_prop {#1} {#2}
+  \iow_now:Nx \@auxout {
+    \token_to_str:N \newlabel {#1} { {#2} {\thepage} {} {\@currentHref} {} }
+  }
+}
+\cs_new:Npn \__he_wp_id:n #1 { \prop_if_in:NnTF \g__he_wp_ids_prop {#1} { \prop_item:Nn \g__he_wp_ids_prop {#1} } { ??#1 } }
+% Comma-separated labels -> identifiers.
+\cs_new_protected:Npn \__he_wp_ids:NN #1#2 {
+  \seq_clear:N \l__he_wp_seq
+  \clist_map_inline:Nn #1 { \seq_put_right:Nx \l__he_wp_seq { \__he_wp_id:n {##1} } }
+  \tl_set:Nx #2 { \seq_use:Nn \l__he_wp_seq {,~} }
+}
+% Acronym or group -> participant number(s), from the Part A manifest.
+\cs_new_protected:Npn \__he_wp_numbers:NN #1#2 {
+  \tl_set_eq:NN \l__he_wp_tmp_tl #1
+  \tl_trim_spaces:N \l__he_wp_tmp_tl
+  \seq_clear:N \l__he_wp_seq
+  \prop_get:NVNTF \g__he_wp_groups_prop \l__he_wp_tmp_tl \l__he_wp_tmp_tl {} {}
+  \clist_set:NV \l__he_wp_tmp_tl \l__he_wp_tmp_tl
+  \clist_map_inline:Nn \l__he_wp_tmp_tl {
+    \prop_get:NnNTF \g_he_partner_numbers_prop {##1} \l__he_wp_id_tl
+      { \seq_put_right:NV \l__he_wp_seq \l__he_wp_id_tl } { \seq_put_right:Nn \l__he_wp_seq {??} }
+  }
+  \tl_set:Nx #2 { \seq_use:Nn \l__he_wp_seq {,~} }
+  \tl_if_blank:VT #2 { \tl_set:Nn #2 { \HEPlaceholder{No.} } }
+}
+% Widen the current work package's span with "1-6, 18-24" (optional M prefix).
+\cs_new_protected:Npn \__he_wp_span:N #1 {
+  \clist_map_inline:Nn #1 {
+    \tl_set:Nn \l__he_wp_tmp_tl {##1}
+    \tl_remove_all:Nn \l__he_wp_tmp_tl {M}
+    \seq_set_split:NnV \l__he_wp_seq {-} \l__he_wp_tmp_tl
+    \int_set:Nn \l__he_wp_a_int { \seq_item:Nn \l__he_wp_seq {1} }
+    \int_set:Nn \l__he_wp_b_int { \seq_item:Nn \l__he_wp_seq {-1} }
+    \int_compare:nNnT { \g__he_wp_start_int } = {0} { \int_gset_eq:NN \g__he_wp_start_int \l__he_wp_a_int }
+    \int_gset:Nn \g__he_wp_start_int { \int_min:nn { \g__he_wp_start_int } { \l__he_wp_a_int } }
+    \int_gset:Nn \g__he_wp_end_int { \int_max:nn { \g__he_wp_end_int } { \l__he_wp_b_int } }
+  }
+}
+\cs_new:Npn \__he_wp_span_item:N #1
+  { \int_compare:nNnTF {#1} = {0} { \exp_not:n { \HEPlaceholder{M} } } { \int_use:N #1 } }
+\cs_generate_variant:Nn \seq_set_split:Nnn { NnV }
+\cs_generate_variant:Nn \prop_gput:Nnn { Nxn }
+
+\NewDocumentCommand{\HEPartnerGroup}{m m}{
+  \prop_gput:Nxn \g__he_wp_groups_prop { \tl_trim_spaces:n {#1} } {#2}
+}
+
+\NewDocumentEnvironment{HEWorkPackage}{m m +b}{
+  \int_gincr:N \g__he_wp_int
+  \int_gzero:N \g__he_wp_task_int
+  \int_gzero:N \g__he_wp_del_int
+  \__he_wp_keys:n {#2}
+  \bool_if:NTF \l__he_wp_collect_bool {
+    \__he_wp_label:nn {#1} { WP \int_use:N \g__he_wp_int }
+    \int_gzero:N \g__he_wp_start_int
+    \int_gzero:N \g__he_wp_end_int
+    #3
+    \__he_wp_numbers:NN \l__he_wp_lead_tl \l__he_wp_id_tl
+    \tl_set:Nx \l__he_wp_tmp_tl { WP/WP \int_use:N \g__he_wp_int }
+    \prop_get:NVNF \g_he_excel_budget_prop \l__he_wp_tmp_tl \l__he_wp_tmp_tl
+      { \tl_clear:N \l__he_wp_tmp_tl }
+    \tl_gput_right:Nx \g__he_wp_rows_tl {
+      \int_use:N \g__he_wp_int & \__he_wp_or:Nn \l__he_wp_title_tl {title} &
+      \exp_not:V \l__he_wp_id_tl & \__he_wp_or:Nn \l__he_wp_lead_tl {short~name} &
+      \__he_wp_or:Nn \l__he_wp_tmp_tl {PM} &
+      \__he_wp_span_item:N \g__he_wp_start_int & \__he_wp_span_item:N \g__he_wp_end_int
+      \exp_not:n { \\ \hline }
+    }
+  } {
+    \par\noindent
+    \begin{tabularx}{\linewidth}{|L{45mm}|Y|}
+    \hline
+    \textbf{Work~package~number} & WP\int_use:N \g__he_wp_int \\
+    \hline
+    \textbf{Work~package~title} & \__he_wp_or:Nn \l__he_wp_title_tl {WP~title} \\
+    \hline
+    \end{tabularx}
+    \begin{tcolorbox}[enhanced,breakable,colback=white,colframe=black,
+      boxrule=0.4bp,arc=0pt,left=5bp,right=5bp,top=5bp,bottom=5bp,
+      before~skip=0pt,after~skip=8bp]
+    \textbf{Objectives}\par
+    \tl_if_blank:VTF \l__he_wp_objectives_tl
+      { \HEPlaceholder{State~the~work-package~objectives~and~their~relationship~to~the~overall~project~objectives.} }
+      { \tl_use:N \l__he_wp_objectives_tl }
+    \par\medskip
+    \textbf{Description~of~work}\par
+    #3
+    \end{tcolorbox}
+  }
+}{}
+
+\NewDocumentEnvironment{HETask}{m m +b}{
+  \int_gincr:N \g__he_wp_task_int
+  \__he_wp_keys:n {#2}
+  \tl_set:Nx \l__he_wp_id_tl { T \int_use:N \g__he_wp_int . \int_use:N \g__he_wp_task_int }
+  \bool_if:NTF \l__he_wp_collect_bool {
+    \__he_wp_label:nV {#1} \l__he_wp_id_tl
+    \__he_wp_span:N \l__he_wp_months_tl
+  } {
+    \HEParagraph{Task~\l__he_wp_id_tl :~\__he_wp_or:Nn \l__he_wp_title_tl {task~title}}
+    \textit{Lead:~\__he_wp_or:Nn \l__he_wp_lead_tl {participant};~
+      \tl_if_blank:VF \l__he_wp_participants_tl
+        { participants:~\clist_use:Nn \l__he_wp_participants_tl {,~};~ }
+      months:~\tl_if_blank:VTF \l__he_wp_months_tl { \HEPlaceholder{M--M} }
+        { \tl_set_eq:NN \l__he_wp_tmp_tl \l__he_wp_months_tl
+          \tl_replace_all:Nnn \l__he_wp_tmp_tl {-} {--}
+          \tl_replace_all:Nnn \l__he_wp_tmp_tl {,} {,~}
+          \tl_use:N \l__he_wp_tmp_tl }
+      \tl_if_blank:VF \l__he_wp_after_tl
+        { \__he_wp_ids:NN \l__he_wp_after_tl \l__he_wp_tmp_tl
+          ;~after:~\tl_use:N \l__he_wp_tmp_tl }.}
+    \space\ignorespaces #3
+    \par
+  }
+}{}
+\cs_generate_variant:Nn \__he_wp_label:nn { nV }
+
+\NewDocumentCommand{\HEDeliverable}{m m}{
+  \group_begin:
+  \int_gincr:N \g__he_wp_del_int
+  \bool_if:NT \l__he_wp_collect_bool {
+    \__he_wp_keys:n {#2}
+    \tl_set:Nx \l__he_wp_id_tl { D \int_use:N \g__he_wp_int . \int_use:N \g__he_wp_del_int }
+    \__he_wp_label:nV {#1} \l__he_wp_id_tl
+    % Sort key: delivery month, then work package and position (table 3.1c order).
+    \tl_remove_all:Nn \l__he_wp_month_tl {M}
+    \seq_gput_right:Nx \g__he_wp_del_seq {
+      { \int_eval:n { ( \tl_if_blank:VTF \l__he_wp_month_tl {999} { \l__he_wp_month_tl } ) * 1000000
+                      + \g__he_wp_int * 1000 + \g__he_wp_del_int } }
+      { \l__he_wp_id_tl & \__he_wp_or:Nn \l__he_wp_title_tl {name} &
+        \__he_wp_or:Nn \l__he_wp_description_tl {description} & \int_use:N \g__he_wp_int &
+        \__he_wp_or:Nn \l__he_wp_lead_tl {name} & \__he_wp_or:Nn \l__he_wp_type_tl {code} &
+        \__he_wp_or:Nn \l__he_wp_dissemination_tl {code} & \__he_wp_or:Nn \l__he_wp_month_tl {M}
+        \exp_not:n { \\ \hline } }
+    }
+  }
+  \group_end:
+}
+
+\NewDocumentCommand{\HEMilestone}{m m}{
+  \group_begin:
+  \int_gincr:N \g__he_wp_ms_int
+  \bool_if:NT \l__he_wp_collect_bool {
+    \__he_wp_keys:n {#2}
+    \tl_set:Nx \l__he_wp_id_tl { MS \int_use:N \g__he_wp_ms_int }
+    \__he_wp_label:nV {#1} \l__he_wp_id_tl
+    \__he_wp_ids:NN \l__he_wp_wps_tl \l__he_wp_wps_tl
+    \tl_remove_all:Nn \l__he_wp_month_tl {M}
+    \tl_gput_right:Nx \g__he_wp_ms_rows_tl {
+      \l__he_wp_id_tl & \__he_wp_or:Nn \l__he_wp_title_tl {name} &
+      \__he_wp_or:Nn \l__he_wp_wps_tl {WP(s)} & \__he_wp_or:Nn \l__he_wp_month_tl {M} &
+      \__he_wp_or:Nn \l__he_wp_verification_tl {evidence~/~indicator}
+      \exp_not:n { \\ \hline }
+    }
+  }
+  \group_end:
+}
+
+\cs_new_protected:Npn \__he_wp_pass:n #1 {
+  \group_begin:
+    \int_gzero:N \g__he_wp_int
+    \int_gzero:N \g__he_wp_ms_int
+    #1
+    \input{\c__he_wp_manifest_tl}
+  \group_end:
+}
+\NewDocumentCommand{\HEWorkPlanCollect}{}{
+  \bool_if:NF \g__he_wp_collected_bool {
+    \bool_gset_true:N \g__he_wp_collected_bool
+    \HECollectPartnerNumbers
+    \vbox_set:Nn \l__he_wp_box { \__he_wp_pass:n { \bool_set_true:N \l__he_wp_collect_bool } }
+    \seq_gsort:Nn \g__he_wp_del_seq {
+      \int_compare:nNnTF { \use_i:nn ##1 } > { \use_i:nn ##2 } { \sort_return_swapped: } { \sort_return_same: }
+    }
+  }
+}
+
+% #1 ratios of the column widths, #2 header cells, #3 rows. Rows break across
+% pages and the header repeats, as in the other generated tables.
+\cs_new_protected:Npn \__he_wp_table:nnn #1#2#3 {
+  \fp_zero:N \l__he_wp_sum_fp
+  \clist_map_inline:nn {#1} { \fp_add:Nn \l__he_wp_sum_fp {##1} }
+  \int_set:Nn \l__he_wp_a_int { \clist_count:n {#1} }
+  \tl_set:Nn \l__he_wp_spec_tl { | }
+  \clist_map_inline:nn {#1} {
+    \tl_put_right:Nx \l__he_wp_spec_tl {
+      > { \exp_not:N \raggedright \exp_not:N \arraybackslash }
+      p { \fp_to_dim:n { (\linewidth - 2 * \l__he_wp_a_int * \tabcolsep
+                          - (\l__he_wp_a_int + 1) * \arrayrulewidth) * ##1 / \l__he_wp_sum_fp } } |
+    }
+  }
+  \par
+  \use:x { \exp_not:N \begin{longtable} { \exp_not:V \l__he_wp_spec_tl } }
+    \hline \rowcolor{HETableGrey} #2 \\ \hline \endfirsthead
+    \hline \rowcolor{HETableGrey} #2 \\ \hline \endhead
+    #3
+  \end{longtable}
+}
+\NewDocumentCommand{\HEWorkPackageTable}{}{
+  \HEWorkPlanCollect
+  \__he_wp_table:nnn { 0.6, 2.1, 0.8, 1.4, 0.8, 0.6, 0.6 }
+    { \textbf{Work~package~No.} & \textbf{Work~package~title} & \textbf{Lead~participant~No.} &
+      \textbf{Lead~participant~short~name} & \textbf{Person-\allowbreak months} &
+      \textbf{Start~month} & \textbf{End~month} }
+    { \tl_use:N \g__he_wp_rows_tl }
+}
+\NewDocumentCommand{\HEWorkPackageDescriptions}{}{
+  \HEWorkPlanCollect
+  \__he_wp_pass:n { \bool_set_false:N \l__he_wp_collect_bool }
+}
+\NewDocumentCommand{\HEDeliverableTable}{}{
+  \HEWorkPlanCollect
+  \tl_clear:N \l__he_wp_tmp_tl
+  \seq_map_inline:Nn \g__he_wp_del_seq { \tl_put_right:Nx \l__he_wp_tmp_tl { \exp_not:o { \use_ii:nn ##1 } } }
+  \group_begin:
+  \setlength{\tabcolsep}{2bp}
+  \__he_wp_table:nnn { 0.7, 1.45, 1.7, 0.75, 1.45, 0.8, 0.95, 0.75 }
+    { \textbf{Number} & \textbf{Deliverable~name} & \textbf{Short~description} &
+      \textbf{Work~package~number} & \textbf{Short~name~of~lead~participant} & \textbf{Type} &
+      \textbf{Dissemi-\allowbreak nation~level} & \textbf{Delivery~date~(months)} }
+    { \tl_use:N \l__he_wp_tmp_tl }
+  \group_end:
+}
+\NewDocumentCommand{\HEMilestoneTable}{}{
+  \HEWorkPlanCollect
+  \__he_wp_table:nnn { 0.8, 1.5, 1.1, 1, 2 }
+    { \textbf{Milestone~number} & \textbf{Milestone~name} & \textbf{Related~work~package(s)} &
+      \textbf{Due~date~(month)} & \textbf{Means~of~verification} }
+    { \tl_use:N \g__he_wp_ms_rows_tl }
+}
+\ExplSyntaxOff
+\endinput

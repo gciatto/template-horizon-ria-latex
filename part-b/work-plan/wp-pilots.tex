@@ -1,0 +1,51 @@
+\begin{HEWorkPackage}{wp:pilots}{
+  title={Validation pilots},
+  lead=PARTNER-8,
+  objectives={\HEPlaceholder{State the objectives of this work package.}},
+}
+\begin{HETask}{task:pilot-preparation}{
+  title={Pilot preparation},
+  lead=PARTNER-8,
+  participants={PARTNER-9, PARTNER-6},
+  months={18-24},
+  after={task:use-cases, task:architecture},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\begin{HETask}{task:pilot-execution}{
+  title={Pilot execution},
+  lead=PARTNER-9,
+  participants={PILOTS, PARTNER-7},
+  months={24-34},
+  after={task:development, task:pilot-preparation},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\begin{HETask}{task:assessment}{
+  title={Impact assessment},
+  lead=PARTNER-3,
+  participants={PILOTS, PARTNER-10},
+  months={30-36},
+  after={task:pilot-execution},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\HEDeliverable{del:pilot-plan}{
+  title={Pilot plan},
+  description={Sites, protocols and success criteria},
+  lead=PARTNER-8, type=R, dissemination=SEN, month=24,
+  tasks={task:pilot-preparation},
+}
+\HEDeliverable{del:pilot-data}{
+  title={Pilot data sets},
+  description={Anonymised data collected in the pilots},
+  lead=PARTNER-9, type=DATA, dissemination=PU, month=34,
+  tasks={task:pilot-execution},
+}
+\HEDeliverable{del:pilot-results}{
+  title={Pilot results and impact assessment},
+  description={Results against the KPIs of \ref{del:use-cases}},
+  lead=PARTNER-3, type=R, dissemination=PU, month=36,
+  tasks={task:pilot-execution, task:assessment},
+}
+\end{HEWorkPackage}

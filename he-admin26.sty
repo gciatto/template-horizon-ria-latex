@@ -33,7 +33,9 @@
 \tl_new:N \l_he_admin_hint_tl
 \bool_new:N \l_he_admin_collect_bool
 \int_new:N \l_he_admin_mode_int
-% 0: ordinary fields; 1: participant details; 2: budget; 3: Part B list.
+% 0: ordinary fields; 1: participant details; 2: budget; 3: Part B list;
+% 4: short name -> participant number (\HECollectPartnerNumbers).
+\prop_new:N \g_he_partner_numbers_prop
 \NewDocumentCommand{\HEAdminDeclareField}{m m m m}{
   \prop_gput:Nnn \g_he_admin_labels_prop {#1}{#2}
   \prop_gput:Nnn \g_he_admin_types_prop {#1}{#3}
@@ -156,6 +158,18 @@
     {\exp_not:V \l_he_admin_role_tl}
   }
 }
+\cs_new_protected:Npn \he_admin_collect_number:n #1 {
+  \he_admin_collect:n {#1}
+  \prop_get:NnNF \g_he_admin_values_prop {organisation.short_name} \l_he_admin_name_tl
+    {\tl_clear:N \l_he_admin_name_tl}
+  \prop_get:NnNF \g_he_admin_values_prop {participant.number} \l_he_admin_number_tl
+    {\tl_clear:N \l_he_admin_number_tl}
+  \tl_trim_spaces:N \l_he_admin_name_tl
+  \tl_trim_spaces:N \l_he_admin_number_tl
+  \tl_if_blank:VF \l_he_admin_name_tl {
+    \prop_gput:NVV \g_he_partner_numbers_prop \l_he_admin_name_tl \l_he_admin_number_tl
+  }
+}
 \cs_new_protected:Npn \he_admin_list_row:nnnn #1#2#3#4 {
   #1\str_if_eq:nnT {#4}{coordinator}{~(Coordinator)} &
   \tl_if_blank:nTF {#2}{\HEPlaceholder{organisation~name}}{#2} &
@@ -168,6 +182,7 @@
       \int_case:nn {\l_he_admin_mode_int}{
         {1}{\he_admin_partner:n {#2}}
         {3}{\he_admin_collect_list:n {#2}}
+        {4}{\he_admin_collect_number:n {#2}}
       }
     }
     {budget_row}{
@@ -182,6 +197,12 @@
 \NewDocumentCommand{\HEPrintPartners}{}{
   \group_begin:
     \int_set:Nn \l_he_admin_mode_int {1}
+    \input{part-a/partners/participants.tex}
+  \group_end:
+}
+\NewDocumentCommand{\HECollectPartnerNumbers}{}{
+  \group_begin:
+    \int_set:Nn \l_he_admin_mode_int {4}
     \input{part-a/partners/participants.tex}
   \group_end:
 }

@@ -1,0 +1,45 @@
+\begin{HEWorkPackage}{wp:requirements}{
+  title={Requirements and use cases},
+  lead=PARTNER-2,
+  objectives={\HEPlaceholder{State the objectives of this work package.}},
+}
+\begin{HETask}{task:requirements}{
+  title={Stakeholder requirements},
+  lead=PARTNER-2,
+  participants={COORDINATOR, PARTNER-3, PARTNER-8},
+  months={1-6},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+% after: tasks that must start first (drawn as dependencies in the PERT chart).
+\begin{HETask}{task:use-cases}{
+  title={Use-case specification},
+  lead=PARTNER-8,
+  participants={PARTNER-2, PILOTS},
+  months={3-9},
+  after={task:requirements},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\begin{HETask}{task:kpis}{
+  title={Evaluation methodology and KPIs},
+  lead=PARTNER-3,
+  participants={PARTNER-2, PARTNER-4},
+  months={4-12},
+  after={task:requirements},
+}
+\HEPlaceholder{Describe the activities, the quantified work and who performs it.}
+\end{HETask}
+\HEDeliverable{del:requirements}{
+  title={Requirements report},
+  description={Consolidated stakeholder requirements},
+  lead=PARTNER-2, type=R, dissemination=PU, month=6,
+  tasks={task:requirements},
+}
+\HEDeliverable{del:use-cases}{
+  title={Use cases and KPIs},
+  description={Use-case specifications and evaluation KPIs},
+  lead=PARTNER-8, type=R, dissemination=PU, month=12,
+  tasks={task:use-cases, task:kpis},
+}
+\end{HEWorkPackage}
