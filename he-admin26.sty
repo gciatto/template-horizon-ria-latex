@@ -26,6 +26,7 @@
 \tl_new:N \l_he_admin_budget_rows_tl
 \tl_new:N \l_he_admin_number_tl
 \tl_new:N \l_he_admin_name_tl
+\tl_new:N \l_he_admin_short_tl
 \tl_new:N \l_he_admin_country_tl
 \tl_new:N \l_he_admin_role_tl
 \tl_new:N \l_he_admin_label_tl
@@ -148,11 +149,13 @@
   \he_admin_collect:n {#1}
   \prop_get:NnN \g_he_admin_values_prop {participant.number} \l_he_admin_number_tl
   \prop_get:NnN \g_he_admin_values_prop {organisation.legal_name} \l_he_admin_name_tl
+  \prop_get:NnN \g_he_admin_values_prop {organisation.short_name} \l_he_admin_short_tl
   \prop_get:NnN \g_he_admin_values_prop {organisation.country} \l_he_admin_country_tl
   \prop_get:NnN \g_he_admin_values_prop {participant.role} \l_he_admin_role_tl
   \tl_gput_right:Nx \g_he_admin_rows_tl {
-    \exp_not:N \he_admin_list_row:nnnn
+    \exp_not:N \he_admin_list_row:nnnnn
     {\exp_not:V \l_he_admin_number_tl}
+    {\exp_not:V \l_he_admin_short_tl}
     {\exp_not:V \l_he_admin_name_tl}
     {\exp_not:V \l_he_admin_country_tl}
     {\exp_not:V \l_he_admin_role_tl}
@@ -170,10 +173,11 @@
     \prop_gput:NVV \g_he_partner_numbers_prop \l_he_admin_name_tl \l_he_admin_number_tl
   }
 }
-\cs_new_protected:Npn \he_admin_list_row:nnnn #1#2#3#4 {
-  #1\str_if_eq:nnT {#4}{coordinator}{~(Coordinator)} &
-  \tl_if_blank:nTF {#2}{\HEPlaceholder{organisation~name}}{#2} &
-  \tl_if_blank:nTF {#3}{\HEPlaceholder{country}}{#3}
+\cs_new_protected:Npn \he_admin_list_row:nnnnn #1#2#3#4#5 {
+  #1\str_if_eq:nnT {#5}{coordinator}{~(Coordinator)} &
+  \tl_if_blank:nTF {#2}{\HEPlaceholder{short~name}}{#2} &
+  \tl_if_blank:nTF {#3}{\HEPlaceholder{organisation~name}}{#3} &
+  \tl_if_blank:nTF {#4}{\HEPlaceholder{country}}{#4}
   \\ \hline
 }
 \NewDocumentEnvironment{ARecord}{m +b}{
@@ -340,13 +344,13 @@
     \int_set:Nn \l_he_admin_mode_int {3}
     \tl_gclear:N \g_he_admin_rows_tl
     \input{part-a/partners/participants.tex}
-    \begin{longtable}{|L{35mm}|L{\dimexpr\linewidth-60mm-6\tabcolsep-4\arrayrulewidth\relax}|L{25mm}|}
+    \begin{longtable}{|L{30mm}|L{32mm}|L{\dimexpr\linewidth-87mm-8\tabcolsep-5\arrayrulewidth\relax}|L{25mm}|}
       \hline
-      \textbf{Participant~No.\ *} & \textbf{Participant~organisation~name} & \textbf{Country}
+      \textbf{Participant~No.\ *} & \textbf{Short~name} & \textbf{Participant~organisation~name} & \textbf{Country}
       \\ \hline
       \endfirsthead
       \hline
-      \textbf{Participant~No.\ *} & \textbf{Participant~organisation~name} & \textbf{Country}
+      \textbf{Participant~No.\ *} & \textbf{Short~name} & \textbf{Participant~organisation~name} & \textbf{Country}
       \\ \hline
       \endhead
       \tl_use:N \g_he_admin_rows_tl
