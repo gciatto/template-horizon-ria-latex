@@ -18,7 +18,7 @@ jobs:
     # Fast prerequisite: broken scripts fail here, before TeX Live is installed.
     # The tests use a .venv built from requirements.txt and Poppler; layout tests that
     # need TeX are skipped here and run again with TeX in the build job.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out sources
@@ -32,7 +32,7 @@ jobs:
 
   build:
     needs: tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -121,7 +121,7 @@ jobs:
     if: >-
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/master'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
