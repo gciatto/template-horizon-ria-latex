@@ -169,6 +169,28 @@ class CheckTests(unittest.TestCase):
         self.assertIn('No data management plan (type DMP) is due by month 6', warnings)
         self.assertIn('PARTNER-3 takes part in no task', warnings)
 
+    def test_risks_are_numbered_checked_and_exported(self):
+        risks = PLAN + r"""
+\HERisk{risk:one}{title={Late data}, wps={wp:b, wp:a}, likelihood=Medium, severity=Huge,
+  description={See \ref{ms:one}}}
+\HERisk{risk:two}{title={Other}, wps={wp:none}, likelihood=Low, severity=High, description=x, mitigation=y}
+"""
+        root = Project(self, plan=risks).root
+        plan = work_plan.read(root)
+        one, two = plan['risks']
+        self.assertEqual((one['id'], one['wps'], one['description']), ('R1', ['WP2', 'WP1'], 'See MS1'))
+        self.assertEqual(plan['labels']['risk:two'], 'R2')
+        self.assertIn('risk,R1,WP2;WP1,Late data', work_plan.table_csv(plan))
+        self.assertIn('severity: High', work_plan.yaml(work_plan.public(plan)))
+        report = check(root)
+        self.assertIn("R1 severity 'Huge' is not one of Low, Medium, High", self.messages(report))
+        self.assertIn("'wp:none' is not a work package label", self.messages(report))
+        self.assertIn('R1 mitigation measures is missing', self.messages(report, 'incomplete'))
+        self.assertIn('no critical risks', self.messages(check(Project(self).root), 'incomplete'))
+        with self.assertRaisesRegex(ValueError, 'risks belong outside work packages'):
+            work_plan.read(Project(self, files={'wp-a.tex': WP_A.replace(
+                r'\end{HEWorkPackage}', r'\HERisk{r}{title=x}\end{HEWorkPackage}'), 'wp-b.tex': WP_B}).root)
+
     def test_missing_information_fails_only_when_strict(self):
         root = Project(self).root
         draft, strict = check(root), check(root, strict=True)

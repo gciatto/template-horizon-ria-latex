@@ -35,6 +35,8 @@ Body.
 \end{HEWorkPackage}
 \HEMilestone{ms:one}{title={Start}, wps={wp:a, wp:b, wp:c}, month=6, verification={Accepted}}
 \HEMilestone{ms:two}{title={End}, wps={wp:a, wp:b}, month=14, verification={Done.}}
+\HERisk{risk:one}{title={Slip}, wps={wp:c, wp:a, wp:b}, likelihood=Low, severity=High,
+  description={\HEPlaceholder{Cause.}}, mitigation={Buffer}}
 """ % EVERYONE
 DOCUMENT = r"""\documentclass[a4paper,11pt]{article}
 \usepackage[final]{he-ria26}
@@ -48,6 +50,7 @@ LAYOUT
 \HEWorkPackageDescriptions
 \HEDeliverableTable
 \HEMilestoneTable
+\HERiskTable
 \end{document}
 """
 
@@ -104,6 +107,10 @@ class WorkPlanLayoutTests(unittest.TestCase):
         text = self.text['compact']
         self.assertIn('MS1: Start 1–3 M6 Accepted. Delivered: D1.1–3.', text)
         self.assertIn('MS2: End 1, 2 M14 Done. Delivered: D2.1; updated: D1.1.', text)
+
+    def test_risks_have_two_rows_in_compact_and_three_columns_in_official(self):
+        self.assertIn('R1: Slip 1–3 Low High [Cause.] Mitigation: Buffer', self.text['compact'])
+        self.assertIn('R1: Slip. [Cause.] (Low; High) WP3, WP1, WP2 Buffer', self.text['official'])
 
     def test_table_titles_take_a_note(self):
         self.assertRegex(self.text['compact'], r'Table 9\.9: TITLEPROBE \(NOTEPROBE\)')
