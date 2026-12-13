@@ -19,7 +19,7 @@ from admin_data import (PARTNER_NAME, ROOT, group, metadata_macros, read_manifes
 
 MANIFEST = Path('part-b/work-plan/work-plan.tex')
 KEYS = {
-    'work_package': {'title', 'lead', 'objectives'},
+    'work_package': {'title', 'lead', 'objectives', 'description'},
     'task': {'title', 'lead', 'participants', 'months', 'after'},
     'deliverable': {'title', 'description', 'lead', 'type', 'dissemination', 'month', 'updates', 'tasks'},
     'milestone': {'title', 'wps', 'month', 'verification'},
@@ -285,6 +285,7 @@ def read(root: Path = ROOT) -> dict:
             reader.warn(MANIFEST.as_posix(), f'location for {name!r}, which is not a Part A short name')
     for wp in plan['work_packages']:
         wp['title'], wp['objectives'] = reader.text(wp['title']), reader.text(wp['objectives'])
+        wp['description'] = reader.text(wp['description'])  # optional introduction (compact table 3.1b)
         for task in wp['tasks']:
             task['title'], task['description'] = reader.text(task['title']), reader.text(task['description'])
             task['after'] = reader.resolve(task['after'], 'T', task['where'])

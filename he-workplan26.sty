@@ -33,6 +33,98 @@
 \fp_new:N \l__he_wp_sum_fp
 \box_new:N \l__he_wp_box
 \seq_new:N \l__he_wp_seq
+\tl_new:N \g__he_wp_compact_rows_tl
+\seq_new:N \g__he_wp_del_data_seq
+\seq_new:N \g__he_wp_ms_seq
+\seq_new:N \l__he_wp_out_seq
+\seq_new:N \l__he_wp_ints_seq
+\seq_new:N \l__he_wp_members_seq
+\int_new:N \l__he_wp_run_a_int
+\int_new:N \l__he_wp_run_b_int
+\int_new:N \l__he_wp_prev_int
+\int_new:N \l__he_wp_month_int
+\tl_new:N \l__he_wp_list_tl
+\tl_new:N \l__he_wp_lists_tl
+\tl_new:N \l__he_wp_group_tl
+\bool_new:N \g__he_wp_updates_bool
+\str_new:N \g__he_wp_layout_str
+\str_gset:Nn \g__he_wp_layout_str {compact}
+% Tables 3.1a-3.1d: compact (default) or the official V5.1 layout.
+\NewDocumentCommand{\HEWorkPlanLayout}{m}{
+  \str_case:nnF {#1} { {compact} {} {official} {} }
+    { \msg_error:nnn { he-workplan } { layout } {#1} }
+  \str_gset:Nn \g__he_wp_layout_str {#1}
+}
+\msg_new:nnn { he-workplan } { layout } { Unknown~work-plan~layout~`#1';~use~compact~or~official. }
+\cs_new:Npn \__he_wp_if_compact:TF #1#2 { \str_if_eq:VnTF \g__he_wp_layout_str {compact} {#1} {#2} }
+% Width of a cell spanning a whole table row.
+\cs_new:Npn \__he_wp_full: { \dim_eval:n { \linewidth - 2\tabcolsep - 2\arrayrulewidth } }
+% Runs of three or more consecutive integers are compressed: 1, 2, 4--6.
+\cs_new_protected:Npn \__he_wp_run_flush:n #1 {
+  \int_compare:nNnF { \l__he_wp_run_a_int } < {0} {
+    \int_compare:nNnTF { \l__he_wp_run_b_int - \l__he_wp_run_a_int } > {1}
+      { \seq_put_right:Nx \l__he_wp_out_seq
+          { #1 \int_use:N \l__he_wp_run_a_int -- \int_use:N \l__he_wp_run_b_int } }
+      { \int_step_inline:nnn { \l__he_wp_run_a_int } { \l__he_wp_run_b_int }
+          { \seq_put_right:Nx \l__he_wp_out_seq { #1 ##1 } } }
+  }
+}
+% #1 seq of increasing integers, #2 prefix of each item; appends to \l__he_wp_out_seq.
+\cs_new_protected:Npn \__he_wp_runs:Nn #1#2 {
+  \int_set:Nn \l__he_wp_run_a_int {-1}
+  \int_set:Nn \l__he_wp_run_b_int {-2}
+  \seq_map_inline:Nn #1 {
+    \int_compare:nNnTF {##1} = { \l__he_wp_run_b_int + 1 }
+      { \int_set:Nn \l__he_wp_run_b_int {##1} }
+      { \__he_wp_run_flush:n {#2}
+        \int_set:Nn \l__he_wp_run_a_int {##1}
+        \int_set:Nn \l__he_wp_run_b_int {##1} }
+  }
+  \__he_wp_run_flush:n {#2}
+}
+\cs_new_protected:Npn \__he_wp_sort_ints:N #1 {
+  \seq_remove_duplicates:N #1
+  \seq_sort:Nn #1 { \int_compare:nNnTF {##1} > {##2} { \sort_return_swapped: } { \sort_return_same: } }
+}
+% "1-6, 18-24" (optional M prefix) -> M1--M6, M18--M24.
+\cs_new_protected:Npn \__he_wp_months:NN #1#2 {
+  \seq_clear:N \l__he_wp_out_seq
+  \clist_map_inline:Nn #1 {
+    \tl_set:Nn \l__he_wp_tmp_tl {##1}
+    \tl_remove_all:Nn \l__he_wp_tmp_tl {M}
+    \seq_set_split:NnV \l__he_wp_seq {-} \l__he_wp_tmp_tl
+    \seq_put_right:Nx \l__he_wp_out_seq {
+      M \seq_item:Nn \l__he_wp_seq {1}
+      \int_compare:nNnT { \seq_count:N \l__he_wp_seq } > {1} { --M \seq_item:Nn \l__he_wp_seq {-1} }
+    }
+  }
+  \tl_set:Nx #2 { \seq_use:Nn \l__he_wp_out_seq {,~} }
+}
+% Names (acronyms or groups) -> the participants they stand for.
+\cs_new_protected:Npn \__he_wp_members:N #1 {
+  \clist_map_inline:Nn #1 {
+    \tl_set:Nx \l__he_wp_tmp_tl { \tl_trim_spaces:n {##1} }
+    \prop_get:NVNTF \g__he_wp_groups_prop \l__he_wp_tmp_tl \l__he_wp_group_tl
+      { \clist_set:NV \l__he_wp_group_tl \l__he_wp_group_tl
+        \clist_map_inline:Nn \l__he_wp_group_tl { \seq_put_right:Nn \l__he_wp_members_seq {####1} } }
+      { \seq_put_right:NV \l__he_wp_members_seq \l__he_wp_tmp_tl }
+  }
+}
+% True when the leader and participants cover every Part A participant.
+\prg_new_protected_conditional:Npnn \__he_wp_all: { T, F, TF } {
+  \seq_clear:N \l__he_wp_members_seq
+  \__he_wp_members:N \l__he_wp_lead_tl
+  \__he_wp_members:N \l__he_wp_participants_tl
+  \seq_remove_duplicates:N \l__he_wp_members_seq
+  \int_zero:N \l__he_wp_run_a_int
+  \seq_map_inline:Nn \l__he_wp_members_seq
+    { \prop_if_in:NnT \g_he_partner_numbers_prop {##1} { \int_incr:N \l__he_wp_run_a_int } }
+  \bool_lazy_and:nnTF
+    { \int_compare_p:nNn { \prop_count:N \g_he_partner_numbers_prop } > {0} }
+    { \int_compare_p:nNn { \l__he_wp_run_a_int } = { \prop_count:N \g_he_partner_numbers_prop } }
+    { \prg_return_true: } { \prg_return_false: }
+}
+\cs_generate_variant:Nn \clist_set:Nn { NV }
 
 % Every key of every item; scripts/work_plan.py rejects keys an item does not use.
 \clist_const:Nn \c__he_wp_keys_clist
@@ -133,7 +225,20 @@
       \__he_wp_span_item:N \g__he_wp_start_int & \__he_wp_span_item:N \g__he_wp_end_int
       \exp_not:n { \\ \hline }
     }
-  } {
+    \tl_gput_right:Nx \g__he_wp_compact_rows_tl {
+      \int_use:N \g__he_wp_int & \__he_wp_or:Nn \l__he_wp_title_tl {title} &
+      \exp_not:V \l__he_wp_id_tl / \__he_wp_or:Nn \l__he_wp_lead_tl {short~name} &
+      \__he_wp_or:Nn \l__he_wp_tmp_tl {PM} &
+      \bool_lazy_or:nnTF { \int_compare_p:nNn { \g__he_wp_start_int } = {0} }
+                         { \int_compare_p:nNn { \g__he_wp_end_int } = {0} }
+        { \exp_not:n { \HEPlaceholder{M} } }
+        { \int_eval:n { \g__he_wp_end_int - \g__he_wp_start_int + 1 } } &
+      \__he_wp_span_item:N \g__he_wp_start_int & \__he_wp_span_item:N \g__he_wp_end_int
+      \exp_not:n { \\ \hline }
+    }
+  } { \__he_wp_if_compact:TF { \__he_wp_compact_block:n {#3} } { \__he_wp_official_block:n {#3} } }
+}{}
+\cs_new_protected:Npn \__he_wp_official_block:n #1 {
     \par\noindent
     \begin{tabularx}{\linewidth}{|L{45mm}|Y|}
     \hline
@@ -151,10 +256,39 @@
       { \tl_use:N \l__he_wp_objectives_tl }
     \par\medskip
     \textbf{Description~of~work}\par
-    #3
+    #1
     \end{tcolorbox}
-  }
-}{}
+}
+% Compact block: shaded number/title rows, then run-in objectives, the optional
+% work-package description and one paragraph per task, separated by rules.
+\dim_const:Nn \c__he_wp_pad_dim {4bp}
+\cs_new_protected:Npn \__he_wp_rule: {
+  \par\nointerlineskip\vspace{3bp}
+  \moveleft\c__he_wp_pad_dim\hbox{\rule{\dim_eval:n { \linewidth + 2\c__he_wp_pad_dim }}{0.4bp}}
+  \nointerlineskip\vspace{2bp}
+}
+\cs_new_protected:Npn \__he_wp_compact_block:n #1 {
+    \par\noindent
+    \begin{tabularx}{\linewidth}{|L{45mm}|Y|}
+    \hline
+    \cellcolor{HETableGrey}\textbf{Work~package~number} & WP\int_use:N \g__he_wp_int \\
+    \hline
+    \cellcolor{HETableGrey}\textbf{Work~package~title} & \__he_wp_or:Nn \l__he_wp_title_tl {WP~title} \\
+    \hline
+    \end{tabularx}
+    \begin{tcolorbox}[enhanced,breakable,colback=white,colframe=black,
+      boxrule=0.4bp,arc=0pt,left=\c__he_wp_pad_dim,right=\c__he_wp_pad_dim,top=3bp,bottom=3bp,
+      before~skip=0pt,after~skip=8bp]
+    \noindent\textbf{Objectives.}~
+    \tl_if_blank:VTF \l__he_wp_objectives_tl
+      { \HEPlaceholder{State~the~work-package~objectives~and~their~relationship~to~the~overall~project~objectives.} }
+      { \tl_use:N \l__he_wp_objectives_tl }
+    \tl_if_blank:VF \l__he_wp_description_tl
+      { \__he_wp_rule: \noindent\textbf{Description~of~work.}~\tl_use:N \l__he_wp_description_tl }
+    #1
+    \par
+    \end{tcolorbox}
+}
 
 \NewDocumentEnvironment{HETask}{m m +b}{
   \int_gincr:N \g__he_wp_task_int
@@ -163,7 +297,24 @@
   \bool_if:NTF \l__he_wp_collect_bool {
     \__he_wp_label:nV {#1} \l__he_wp_id_tl
     \__he_wp_span:N \l__he_wp_months_tl
-  } {
+  } { \__he_wp_if_compact:TF { \__he_wp_compact_task:n {#3} } { \__he_wp_official_task:n {#3} } }
+}{}
+% Compact: Task T1.1: Title (M1--M6) Leader: X, Participants: ALL; after: T1.2. Body.
+\cs_new_protected:Npn \__he_wp_compact_task:n #1 {
+    \__he_wp_rule:
+    \noindent\textbf{Task~\l__he_wp_id_tl :}~\__he_wp_or:Nn \l__he_wp_title_tl {task~title}~
+    (\tl_if_blank:VTF \l__he_wp_months_tl { \HEPlaceholder{M--M} }
+      { \__he_wp_months:NN \l__he_wp_months_tl \l__he_wp_tmp_tl \tl_use:N \l__he_wp_tmp_tl })~
+    \textbf{Leader:}~\__he_wp_or:Nn \l__he_wp_lead_tl {participant}
+    \__he_wp_all:TF { ,~\textbf{Participants:}~ALL }
+      { \tl_if_blank:VF \l__he_wp_participants_tl
+          { ,~\textbf{Participants:}~\clist_use:Nn \l__he_wp_participants_tl {,~} } }
+    \tl_if_blank:VF \l__he_wp_after_tl
+      { \__he_wp_ids:NN \l__he_wp_after_tl \l__he_wp_tmp_tl
+        ;~\textbf{after:}~\tl_use:N \l__he_wp_tmp_tl }.
+    \space\ignorespaces #1
+}
+\cs_new_protected:Npn \__he_wp_official_task:n #1 {
     \HEParagraph{Task~\l__he_wp_id_tl :~\__he_wp_or:Nn \l__he_wp_title_tl {task~title}}
     \textit{Lead:~\__he_wp_or:Nn \l__he_wp_lead_tl {participant};~
       \tl_if_blank:VF \l__he_wp_participants_tl
@@ -176,10 +327,9 @@
       \tl_if_blank:VF \l__he_wp_after_tl
         { \__he_wp_ids:NN \l__he_wp_after_tl \l__he_wp_tmp_tl
           ;~after:~\tl_use:N \l__he_wp_tmp_tl }.}
-    \space\ignorespaces #3
+    \space\ignorespaces #1
     \par
-  }
-}{}
+}
 \cs_generate_variant:Nn \__he_wp_label:nn { nV }
 
 \NewDocumentCommand{\HEDeliverable}{m m}{
@@ -191,6 +341,10 @@
     \__he_wp_label:nV {#1} \l__he_wp_id_tl
     % Sort key: delivery month, then work package and position (table 3.1c order).
     \tl_remove_all:Nn \l__he_wp_month_tl {M}
+    \seq_clear:N \l__he_wp_out_seq
+    \clist_map_inline:Nn \l__he_wp_updates_tl
+      { \seq_put_right:Nx \l__he_wp_out_seq { M \__he_wp_strip_m:n {##1} } }
+    \tl_set:Nx \l__he_wp_list_tl { \seq_use:Nn \l__he_wp_out_seq {,~} }
     \seq_gput_right:Nx \g__he_wp_del_seq {
       { \int_eval:n { ( \tl_if_blank:VTF \l__he_wp_month_tl {999} { \l__he_wp_month_tl } ) * 1000000
                       + \g__he_wp_int * 1000 + \g__he_wp_del_int } }
@@ -199,10 +353,29 @@
         \__he_wp_or:Nn \l__he_wp_lead_tl {name} & \__he_wp_or:Nn \l__he_wp_type_tl {code} &
         \__he_wp_or:Nn \l__he_wp_dissemination_tl {code} & \__he_wp_or:Nn \l__he_wp_month_tl {M}
         \exp_not:n { \\ \hline } }
+      { \exp_not:n { \textbf } { \l__he_wp_id_tl } & \__he_wp_or:Nn \l__he_wp_type_tl {code} &
+        \__he_wp_or:Nn \l__he_wp_dissemination_tl {code} & \__he_wp_or:Nn \l__he_wp_lead_tl {name} &
+        \tl_if_blank:VTF \l__he_wp_month_tl { \exp_not:n { \HEPlaceholder{M} } } { M \l__he_wp_month_tl } &
+        \tl_if_empty:NTF \l__he_wp_list_tl { --- } { \exp_not:V \l__he_wp_list_tl }
+        \exp_not:n { \\* \hline \multicolumn{6} } { | p { \exp_not:N \__he_wp_full: } | }
+        { \exp_not:n { \textbf } { \__he_wp_or:Nn \l__he_wp_title_tl {name} } :~
+          \__he_wp_or:Nn \l__he_wp_description_tl {description} }
+        \exp_not:n { \\ \hline } }
+    }
+    \clist_if_empty:NF \l__he_wp_updates_tl { \bool_gset_true:N \g__he_wp_updates_bool }
+    \clist_set:Nx \l__he_wp_tmp_tl { \clist_map_function:NN \l__he_wp_updates_tl \__he_wp_month_item:n }
+    \seq_gput_right:Nx \g__he_wp_del_data_seq {
+      { \int_use:N \g__he_wp_int } { \int_use:N \g__he_wp_del_int }
+      { \tl_if_blank:VTF \l__he_wp_month_tl {0} { \l__he_wp_month_tl } } { \l__he_wp_tmp_tl }
     }
   }
   \group_end:
 }
+% Months without their M prefix.
+\cs_new:Npn \__he_wp_month_item:n #1 { , \__he_wp_strip_m:n {#1} }
+\cs_new:Npn \__he_wp_strip_m:n #1 { \exp_args:Ne \__he_wp_strip_m_aux:n { \tl_trim_spaces:n {#1} } }
+\cs_new:Npn \__he_wp_strip_m_aux:n #1 { \str_if_eq:eeTF { \tl_head:n {#1} } {M} { \tl_tail:n {#1} } {#1} }
+
 
 \NewDocumentCommand{\HEMilestone}{m m}{
   \group_begin:
@@ -211,8 +384,18 @@
     \__he_wp_keys:n {#2}
     \tl_set:Nx \l__he_wp_id_tl { MS \int_use:N \g__he_wp_ms_int }
     \__he_wp_label:nV {#1} \l__he_wp_id_tl
+    \seq_clear:N \l__he_wp_ints_seq
+    \clist_map_inline:Nn \l__he_wp_wps_tl {
+      \tl_set:Nx \l__he_wp_tmp_tl { \__he_wp_id:n {##1} }
+      \tl_remove_once:Nn \l__he_wp_tmp_tl {WP}
+      \seq_put_right:NV \l__he_wp_ints_seq \l__he_wp_tmp_tl
+    }
     \__he_wp_ids:NN \l__he_wp_wps_tl \l__he_wp_wps_tl
     \tl_remove_all:Nn \l__he_wp_month_tl {M}
+    \seq_gput_right:Nx \g__he_wp_ms_seq {
+      { \l__he_wp_id_tl } { \exp_not:V \l__he_wp_title_tl } { \seq_use:Nn \l__he_wp_ints_seq {,} }
+      { \tl_if_blank:VTF \l__he_wp_month_tl {0} { \l__he_wp_month_tl } } { \exp_not:V \l__he_wp_verification_tl }
+    }
     \tl_gput_right:Nx \g__he_wp_ms_rows_tl {
       \l__he_wp_id_tl & \__he_wp_or:Nn \l__he_wp_title_tl {name} &
       \__he_wp_or:Nn \l__he_wp_wps_tl {WP(s)} & \__he_wp_or:Nn \l__he_wp_month_tl {M} &
@@ -237,7 +420,7 @@
     \HECollectPartnerNumbers
     \vbox_set:Nn \l__he_wp_box { \__he_wp_pass:n { \bool_set_true:N \l__he_wp_collect_bool } }
     \seq_gsort:Nn \g__he_wp_del_seq {
-      \int_compare:nNnTF { \use_i:nn ##1 } > { \use_i:nn ##2 } { \sort_return_swapped: } { \sort_return_same: }
+      \int_compare:nNnTF { \use_i:nnn ##1 } > { \use_i:nnn ##2 } { \sort_return_swapped: } { \sort_return_same: }
     }
   }
 }
@@ -265,11 +448,18 @@
 }
 \NewDocumentCommand{\HEWorkPackageTable}{}{
   \HEWorkPlanCollect
+  \__he_wp_if_compact:TF {
+  \__he_wp_table:nnn { 0.45, 2.55, 1.6, 0.85, 0.85, 0.6, 0.6 }
+    { \textbf{WP} & \textbf{Work~package~title} & \textbf{Leader} & \textbf{Person-\allowbreak months} &
+      \textbf{Duration~(months)} & \textbf{Start~month} & \textbf{End~month} }
+    { \tl_use:N \g__he_wp_compact_rows_tl }
+  } {
   \__he_wp_table:nnn { 0.6, 2.1, 0.8, 1.4, 0.8, 0.6, 0.6 }
     { \textbf{Work~package~No.} & \textbf{Work~package~title} & \textbf{Lead~participant~No.} &
       \textbf{Lead~participant~short~name} & \textbf{Person-\allowbreak months} &
       \textbf{Start~month} & \textbf{End~month} }
     { \tl_use:N \g__he_wp_rows_tl }
+  }
 }
 \NewDocumentCommand{\HEWorkPackageDescriptions}{}{
   \HEWorkPlanCollect
@@ -278,7 +468,19 @@
 \NewDocumentCommand{\HEDeliverableTable}{}{
   \HEWorkPlanCollect
   \tl_clear:N \l__he_wp_tmp_tl
-  \seq_map_inline:Nn \g__he_wp_del_seq { \tl_put_right:Nx \l__he_wp_tmp_tl { \exp_not:o { \use_ii:nn ##1 } } }
+  \__he_wp_if_compact:TF {
+  \seq_map_inline:Nn \g__he_wp_del_seq { \tl_put_right:Nx \l__he_wp_tmp_tl { \exp_not:o { \use_iii:nnn ##1 } } }
+  \bool_if:NT \g__he_wp_updates_bool {
+    \HETableRemark{Delivery~is~the~month~of~the~first~version;~Updates~lists~the~months~of~later~revisions.}
+  }
+  \group_begin:
+  \__he_wp_table:nnn { 0.7, 0.8, 1.25, 1.5, 0.9, 1.35 }
+    { \textbf{ID} & \textbf{Type} & \textbf{Dissemination~level} & \textbf{Leader} &
+      \textbf{Delivery~(month)} & \textbf{Updates~(months)} }
+    { \tl_use:N \l__he_wp_tmp_tl }
+  \group_end:
+  } {
+  \seq_map_inline:Nn \g__he_wp_del_seq { \tl_put_right:Nx \l__he_wp_tmp_tl { \exp_not:o { \use_ii:nnn ##1 } } }
   \group_begin:
   \setlength{\tabcolsep}{2bp}
   \__he_wp_table:nnn { 0.7, 1.45, 1.7, 0.75, 1.45, 0.8, 0.95, 0.75 }
@@ -287,13 +489,94 @@
       \textbf{Dissemi-\allowbreak nation~level} & \textbf{Delivery~date~(months)} }
     { \tl_use:N \l__he_wp_tmp_tl }
   \group_end:
+  }
 }
 \NewDocumentCommand{\HEMilestoneTable}{}{
   \HEWorkPlanCollect
+  \__he_wp_if_compact:TF {
+    \tl_clear:N \l__he_wp_lists_tl
+    \seq_map_inline:Nn \g__he_wp_ms_seq { \__he_wp_ms_row:nnnnn ##1 }
+    \__he_wp_table:nnn { 3.3, 1, 0.9 }
+      { \textbf{Milestone} & \textbf{WPs} & \textbf{Due~(month)} }
+      { \tl_use:N \l__he_wp_lists_tl }
+  } {
   \__he_wp_table:nnn { 0.8, 1.5, 1.1, 1, 2 }
     { \textbf{Milestone~number} & \textbf{Milestone~name} & \textbf{Related~work~package(s)} &
       \textbf{Due~date~(month)} & \textbf{Means~of~verification} }
     { \tl_use:N \g__he_wp_ms_rows_tl }
+  }
+}
+% One milestone: #1 id, #2 title, #3 WP numbers, #4 month (0 if blank), #5 verification.
+% Delivered/updated: deliverables of its work packages first delivered (or revised)
+% after the previous milestone and no later than this one.
+\cs_new_protected:Npn \__he_wp_ms_row:nnnnn #1#2#3#4#5 {
+  \int_set:Nn \l__he_wp_month_int {#4}
+  \int_zero:N \l__he_wp_prev_int
+  \seq_map_inline:Nn \g__he_wp_ms_seq {
+    \int_compare:nNnT { \use_iv:nnnnn ##1 } < { \l__he_wp_month_int }
+      { \int_set:Nn \l__he_wp_prev_int { \int_max:nn { \l__he_wp_prev_int } { \use_iv:nnnnn ##1 } } }
+  }
+  \seq_set_from_clist:Nn \l__he_wp_ints_seq {#3}
+  \__he_wp_sort_ints:N \l__he_wp_ints_seq
+  \seq_clear:N \l__he_wp_out_seq
+  \__he_wp_runs:Nn \l__he_wp_ints_seq {}
+  \tl_set:Nx \l__he_wp_list_tl { \seq_use:Nn \l__he_wp_out_seq {,~} }
+  \tl_clear:N \l__he_wp_tmp_tl
+  \int_compare:nNnF { \l__he_wp_month_int } = {0} {
+    \__he_wp_ms_deliverables:nN {#3} \c_true_bool
+    \tl_if_empty:NF \l__he_wp_group_tl
+      { \tl_put_right:Nx \l__he_wp_tmp_tl { \exp_not:n { \textbf{Delivered:} } ~ \exp_not:V \l__he_wp_group_tl } }
+    \__he_wp_ms_deliverables:nN {#3} \c_false_bool
+    \tl_if_empty:NF \l__he_wp_group_tl {
+      \tl_put_right:Nx \l__he_wp_tmp_tl
+        { \tl_if_empty:NF \l__he_wp_tmp_tl { ;~ } \exp_not:n { \textbf{updated:} } ~ \exp_not:V \l__he_wp_group_tl }
+    }
+  }
+  \tl_put_right:Nx \l__he_wp_lists_tl {
+    \exp_not:n { \textbf } { #1 : ~ \tl_if_blank:nTF {#2} { \exp_not:n { \HEPlaceholder{name} } } { \exp_not:n {#2} } } &
+    \tl_if_blank:VTF \l__he_wp_list_tl { \exp_not:n { \HEPlaceholder{WP(s)} } } { \exp_not:V \l__he_wp_list_tl } &
+    \int_compare:nNnTF {#4} = {0} { \exp_not:n { \HEPlaceholder{M} } } { M#4 }
+    \exp_not:n { \\* \hline \multicolumn{3} } { | p { \exp_not:N \__he_wp_full: } | }
+    { \tl_if_blank:nTF {#5} { \exp_not:n { \HEPlaceholder{evidence~/~indicator} } } { \exp_not:n {#5} }
+      \tl_if_empty:NF \l__he_wp_tmp_tl
+        { \__he_wp_period:n {#5} \c_space_tl \exp_not:V \l__he_wp_tmp_tl . } }
+    \exp_not:n { \\ \hline }
+  }
+}
+% A full stop after text that does not already end with one.
+\cs_new:Npn \__he_wp_period:n #1
+  { \tl_if_blank:nF {#1} { \str_if_eq:eeF { \str_item:nn {#1} {-1} } {.} {.} } }
+% #1 WP numbers, #2 true: first deliveries, false: updates -> \l__he_wp_group_tl.
+\cs_new_protected:Npn \__he_wp_ms_deliverables:nN #1#2 {
+  \seq_clear:N \l__he_wp_out_seq
+  \tl_clear:N \l__he_wp_tmp_a_tl
+  \seq_clear:N \l__he_wp_ints_seq
+  \seq_map_inline:Nn \g__he_wp_del_data_seq { \__he_wp_ms_match:nnnnnN {#1} ##1 #2 }
+  \__he_wp_ms_flush:
+  \tl_set:Nx \l__he_wp_group_tl { \seq_use:Nn \l__he_wp_out_seq {,~} }
+}
+\tl_new:N \l__he_wp_tmp_a_tl
+\cs_new_protected:Npn \__he_wp_ms_flush: {
+  \seq_if_empty:NF \l__he_wp_ints_seq
+    { \__he_wp_runs:Nn \l__he_wp_ints_seq { D \l__he_wp_tmp_a_tl . } }
+  \seq_clear:N \l__he_wp_ints_seq
+}
+% #1 milestone WPs, #2 WP, #3 index, #4 month, #5 updates, #6 first-or-updates.
+\cs_new_protected:Npn \__he_wp_ms_match:nnnnnN #1#2#3#4#5#6 {
+  \clist_if_in:nnT {#1} {#2} {
+    \bool_set_false:N \l_tmpa_bool
+    \bool_if:NTF #6
+      { \__he_wp_in_window:nT {#4} { \bool_set_true:N \l_tmpa_bool } }
+      { \clist_map_inline:nn {#5} { \__he_wp_in_window:nT {##1} { \bool_set_true:N \l_tmpa_bool } } }
+    \bool_if:NT \l_tmpa_bool {
+      \tl_if_eq:NnF \l__he_wp_tmp_a_tl {#2} { \__he_wp_ms_flush: \tl_set:Nn \l__he_wp_tmp_a_tl {#2} }
+      \seq_put_right:Nn \l__he_wp_ints_seq {#3}
+    }
+  }
+}
+\cs_new_protected:Npn \__he_wp_in_window:nT #1#2 {
+  \bool_lazy_and:nnT { \int_compare_p:nNn {#1} > { \l__he_wp_prev_int } }
+                     { \int_compare_p:nNn {#1} < { \l__he_wp_month_int + 1 } } {#2}
 }
 % Partner coordinates feed the map drawn by scripts/work_plan_figures.py only.
 \NewDocumentCommand{\HEPartnerLocation}{m m}{}
