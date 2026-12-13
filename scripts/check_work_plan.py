@@ -153,6 +153,10 @@ def check(root=ROOT, strict=False, funding='standard', workbook=None):
     for acronym in numbers:
         if acronym not in involved_anywhere:
             warnings.append(f'{acronym} takes part in no task')
+    if plan['locations']:
+        for partner in plan['participants']:
+            if not partner['location']:
+                warnings.append(f'{partner["acronym"]} has no \\HEPartnerLocation, so the partner map omits it')
 
     effort = None
     if workbook:

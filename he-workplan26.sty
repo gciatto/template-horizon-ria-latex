@@ -295,5 +295,32 @@
       \textbf{Due~date~(month)} & \textbf{Means~of~verification} }
     { \tl_use:N \g__he_wp_ms_rows_tl }
 }
+% Partner coordinates feed the map drawn by scripts/work_plan_figures.py only.
+\NewDocumentCommand{\HEPartnerLocation}{m m}{}
+
+% Figures drawn by `make` (scripts/work_plan_figures.py) into
+% \HEWorkPlanDirectory: gantt-wps, gantt-tasks, pert-wps (TikZ) and
+% partner-map (PDF). A direct compilation shows a visible placeholder instead.
+% #1 figure, #2 caption, #3 label.
+\newcounter{hefigure}
+\crefname{hefigure}{figure}{figures}
+\Crefname{hefigure}{Figure}{Figures}
+\cs_new_protected:Npn \__he_wp_missing:n #1 {
+  \noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\centering
+    \HEPlaceholder{Figure~`#1'~is~drawn~by~make~from~part-b/work-plan/}}}
+}
+\NewDocumentCommand{\HEWorkPlanFigure}{m m m}{
+  \par\addvspace{4bp}
+  \cs_if_exist:NTF \HEWorkPlanDirectory {
+    \IfFileExists{\HEWorkPlanDirectory/#1.tex}{\input{\HEWorkPlanDirectory/#1.tex}}{
+      \IfFileExists{\HEWorkPlanDirectory/#1.pdf}
+        {\noindent\includegraphics[width=\linewidth]{\HEWorkPlanDirectory/#1.pdf}}
+        {\__he_wp_missing:n {#1}}
+    }
+  } { \__he_wp_missing:n {#1} }
+  \par\nobreak\vspace{3bp}
+  \refstepcounter{hefigure}\label{#3}
+  \noindent\textbf{Figure~\thehefigure{}:}\quad #2\par\addvspace{5bp}
+}
 \ExplSyntaxOff
 \endinput

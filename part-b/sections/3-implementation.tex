@@ -46,8 +46,19 @@ costs (3.1h). Keep the resource figures consistent with the budget in Part A.
 contribution to the objectives.}
 
 \HEParagraph{Timing and interrelationships}
-\HEPlaceholder{Insert a legible Gantt chart and a PERT chart or equivalent
-diagram, with work-package identifiers consistent with the tables below.}
+\HEPlaceholder{Comment on the timing (figures~\ref{fig:gantt-wps}
+and~\ref{fig:gantt-tasks}) and the dependencies between work packages
+(figure~\ref{fig:pert}).}
+\begin{heguidance}
+The figures below are drawn by \texttt{make} from part-b/work-plan/: they
+always match tables 3.1a--3.1d. Task dependencies (the \texttt{after} key)
+give the arrows of the PERT chart; work packages without dependencies are drawn
+as bands. Remove a figure you do not need.
+\end{heguidance}
+\HEWorkPlanFigure{gantt-wps}{Timing of the work packages, deliverables and
+milestones}{fig:gantt-wps}
+\HEWorkPlanFigure{gantt-tasks}{Timing of the tasks}{fig:gantt-tasks}
+\HEWorkPlanFigure{pert-wps}{Dependencies between work packages}{fig:pert}
 
 \begin{heguidance}
 Use plain text in the section 3.1 tables. If invited to grant-agreement
@@ -92,6 +103,12 @@ as a whole and the participants' contributions to this project.
 \HEParagraph{Complementarity and contributions}
 \HEPlaceholder{Explain the consortium's collective expertise, participant
 roles, complementarity, resources and access to infrastructure.}
+\begin{heguidance}
+The map is drawn by \texttt{make} when matplotlib and cartopy are installed,
+from the coordinates in part-b/work-plan/locations.tex and the Part A
+organisation types and towns. Remove it if it does not earn its space.
+\end{heguidance}
+\HEWorkPlanFigure{partner-map}{Location and type of the participants}{fig:partner-map}
 
 \HEParagraph{Exploitation capacity and essential participation}
 \HEPlaceholder{Describe the relevant industrial or commercial involvement

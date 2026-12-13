@@ -1,4 +1,5 @@
-# Without an explicit PYTHON, use .venv with requirements-budget.txt installed,
+# Without an explicit PYTHON, use .venv with requirements-budget.txt installed
+# (and requirements-figures.txt for the partner map, when it installs),
 # creating or updating it when needed. CI passes PYTHON to use system packages.
 SYSTEM_PYTHON ?= python3
 ifeq ($(origin PYTHON),undefined)
@@ -21,9 +22,11 @@ export FUNDING PAGE_LIMIT VERSION BUDGET_XLSX
 all: guidance submission
 
 ifdef VENV
-$(VENV): requirements-budget.txt
+$(VENV): requirements-budget.txt requirements-figures.txt
 	$(SYSTEM_PYTHON) -m venv .venv
 	.venv/bin/python -m pip install --quiet -r requirements-budget.txt
+	.venv/bin/python -m pip install --quiet -r requirements-figures.txt || \
+	  echo "Partner map disabled: requirements-figures.txt could not be installed"
 	touch $@
 endif
 
