@@ -114,6 +114,14 @@ It contains its participant record, repeated administrative records and one
 budget record. The ordered manifest `part-a/partners/participants.tex` supplies both
 Part A passes and Part B's participant list.
 
+Part B's participant list shows the number, short name, organisation name
+(affiliated entities marked *(Affiliated entity)*) and a country code. The code
+comes from `organisation.country` through `he-countries26.def`, case ignored:
+ISO 3166 two-letter codes, except EL for Greece and UK for the United Kingdom,
+as in EU style. A code typed in Part A is accepted as is. A country missing from
+that table prints as written and the Part A check warns; add a
+`\HECountryCode{<name>}{<code>}` line for it.
+
 Checks match the filename number/acronym against the fields, detect duplicate
 numbers, verify the manifest, and check each organisation's required fields
 independently. One completed partner cannot conceal another partner's missing

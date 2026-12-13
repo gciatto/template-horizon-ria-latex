@@ -128,7 +128,7 @@ Documentation and build/configuration files also remain at the repository root.
 The `part-a/part-a-*.tex` assembly files call presentation helpers;
 ordinary data entry does not require
 changing them. The style and automation live in `he-ria26.sty`, `he-admin26.sty`, `he-workplan26.sty`,
-`he-ria26.bst`, `scripts/`, `Makefile` and the GitHub workflow. `AGENTS.md`
+`he-countries26.def` (country codes of the Part B participant list), `he-ria26.bst`, `scripts/`, `Makefile` and the GitHub workflow. `AGENTS.md`
 provides instructions for agents working in the project. Markdown documentation
 and internal validation schemas are maintainer interfaces; proposal authors
 keep their inputs in `.tex`, `.bib`, `metadata.sty` and the Excel budget.

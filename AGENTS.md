@@ -37,7 +37,8 @@ the requested change.
   coordinates are typed in `locations.tex`; do not geocode partner addresses
   through online services.
 - `he-ria26.sty` owns shared typography, layout, headings and guidance;
-  `he-admin26.sty` owns administrative rendering and partner inclusion modes;
+  `he-admin26.sty` owns administrative rendering and partner inclusion modes
+  (country codes from `he-countries26.def`, also read by `check_admin.py`);
   `he-workplan26.sty` owns work-plan collection, numbering and tables 3.1a–3.1d.
   `scripts/work_plan.py` must read the work plan exactly as that style does.
 - `bibliography.bib` holds references; `he-ria26.bst` preserves the compact
