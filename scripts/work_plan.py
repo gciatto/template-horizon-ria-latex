@@ -25,7 +25,11 @@ KEYS = {
     'milestone': {'title', 'wps', 'month', 'verification'},
 }
 LISTS = {'participants', 'months', 'after', 'updates', 'tasks', 'wps'}
-TOKEN = re.compile(r'\\(?:(begin|end)\s*\{(HEWorkPackage|HETask)\}|(HEDeliverable|HEMilestone|HEPartnerGroup|input)(?![A-Za-z@]))')
+TOKEN = re.compile(r'\\(?:(begin|end)\s*\{(HEWorkPackage|HETask)\}|'
+                   r'(HEDeliverable|HEMilestone|HEPartnerGroup|HEPartnerLocation|input)(?![A-Za-z@]))')
+# Organisation types shown on the partner map, from the Part A legal-status answers (first match).
+KINDS = (('organisation.higher_education', 'Higher education'), ('organisation.research_organisation', 'Research'),
+         ('organisation.sme_self_declared', 'SME'), ('organisation.public_body', 'Public body'))
 
 
 def split_top(text: str) -> list[str]:
@@ -88,7 +92,7 @@ def month(text: str) -> int:
 
 
 def partners(root: Path) -> list[dict]:
-    """Participants from the Part A manifest, with their affiliated-entity links."""
+    """Participants from the Part A manifest: links, town, country and organisation type."""
     macros = metadata_macros(root)
     result = []
     for path in read_manifest(root):
@@ -98,9 +102,12 @@ def partners(root: Path) -> list[dict]:
         values = record_values(records[0]) if records else {}
         links = [record_values(r).get('link.participant_number') for r in source.records
                  if r.kind == 'participant_link']
-        result.append({'number': int(number), 'acronym': acronym,
-                       'role': values['participant.role'].text if 'participant.role' in values else '',
-                       'links': [int(v.text) for v in links if v and v.text.isdigit()]})
+        text = lambda key: values[key].text if key in values and not values[key].missing else ''
+        kind = next((label for key, label in KINDS if text(key).casefold() in ('yes', 'true')), 'Other')
+        result.append({'number': int(number), 'acronym': acronym, 'role': text('participant.role'),
+                       'links': [int(v.text) for v in links if v and v.text.isdigit()],
+                       'town': text('organisation.town'), 'country': text('organisation.country'),
+                       'kind': kind, 'location': None})
     return result
 
 
@@ -108,7 +115,7 @@ class Reader:
     def __init__(self, root: Path):
         self.root = root
         self.macros = metadata_macros(root)
-        self.plan = {'groups': {}, 'work_packages': [], 'milestones': []}
+        self.plan = {'groups': {}, 'locations': {}, 'work_packages': [], 'milestones': []}
         self.issues = []          # (location, message): structural errors found while reading
         self.labels = {}          # label -> identifier
         self.wp = self.task = None
@@ -167,7 +174,7 @@ class Reader:
             action, env, command = match.groups()
             cursor = match.end()
             args = []
-            count = {'HEDeliverable': 2, 'HEMilestone': 2, 'HEPartnerGroup': 2, 'input': 1}.get(command, 2)
+            count = {'input': 1}.get(command, 2)
             if action != 'end':
                 try:
                     for _ in range(count):
@@ -180,6 +187,15 @@ class Reader:
                 if target.suffix != '.tex':
                     target = target.with_suffix('.tex')
                 self.scan(target, depth + 1)
+            elif command == 'HEPartnerLocation':
+                name = args[0].strip()
+                match = re.fullmatch(r'\s*(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*', args[1])
+                if name in self.plan['locations']:
+                    self.warn(where, f'location of {name} is declared twice')
+                if not match or abs(float(match.group(1))) > 90 or abs(float(match.group(2))) > 180:
+                    self.warn(where, f'location of {name}: expected "latitude, longitude" in decimal degrees')
+                else:
+                    self.plan['locations'][name] = [float(match.group(1)), float(match.group(2))]
             elif command == 'HEPartnerGroup':
                 name = args[0].strip()
                 if name in self.plan['groups']:
@@ -262,6 +278,11 @@ def read(root: Path = ROOT) -> dict:
                          'title': text_value(macros.get('HEProjectTitle', ''), macros).text,
                          'duration': int(duration) if duration.isdigit() else None},
                 participants=plan_partners)
+    for partner in plan_partners:
+        partner['location'] = plan['locations'].get(partner['acronym'])
+    for name in plan['locations']:
+        if name not in {p['acronym'] for p in plan_partners}:
+            reader.warn(MANIFEST.as_posix(), f'location for {name!r}, which is not a Part A short name')
     for wp in plan['work_packages']:
         wp['title'], wp['objectives'] = reader.text(wp['title']), reader.text(wp['objectives'])
         for task in wp['tasks']:
@@ -369,19 +390,112 @@ def yaml(value, indent=0) -> str:
     return text if plain else json.dumps(text, ensure_ascii=False)
 
 
+def table_csv(plan: dict) -> str:
+    """One row per work package, task, deliverable and milestone."""
+    import csv
+    import io
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator='\n')
+    write = lambda values: writer.writerow(['' if v is None else v for v in values])
+    write(['kind', 'id', 'work_package', 'title', 'lead', 'start', 'end', 'participants'])
+    for wp in plan['work_packages']:
+        write(['work package', wp['id'], wp['id'], wp['title'], wp['lead'], wp['start'], wp['end'],
+                         ';'.join(wp['participants'])])
+        for task in wp['tasks']:
+            write(['task', task['id'], wp['id'], task['title'], task['lead'],
+                             min((a for a, _ in task['months']), default=''),
+                             max((b for _, b in task['months']), default=''), ';'.join(task['participants'])])
+        for item in wp['deliverables']:
+            write(['deliverable', item['id'], wp['id'], item['title'], item['lead'],
+                             item['month'], item['month'], ''])
+    for item in plan['milestones']:
+        write(['milestone', item['id'], ';'.join(item['wps']), item['title'], '', item['month'],
+                         item['month'], ''])
+    return out.getvalue()
+
+
+def revision(identifier: str, index: int) -> str:
+    """D1.2, D1.2', D1.2'' ... for a deliverable and its updates."""
+    return identifier + "'" * index
+
+
+def timeline(plan: dict) -> str:
+    """Month-by-month events: deliverables, task and work-package starts, pauses and ends, milestones."""
+    duration = plan['project']['duration'] or max(
+        [wp['end'] or 0 for wp in plan['work_packages']] + [m['month'] or 0 for m in plan['milestones']] + [1])
+    events = {m: [] for m in range(1, duration + 1)}
+
+    def add(month, priority, text):
+        if month in events:
+            events[month].append((priority, text))
+    for wp in plan['work_packages']:
+        add(wp['start'], 3, f'{wp["id"]} starts')
+        add(wp['end'], 2, f'{wp["id"]} ends')
+        for task in wp['tasks']:
+            periods = sorted(task['months'])
+            for index, (start, end) in enumerate(periods):
+                add(start, 4, f'{task["id"]} {"starts" if index == 0 else "resumes"}')
+                add(end, 1, f'{task["id"]} {"ends" if index == len(periods) - 1 else "pauses"}')
+        for item in wp['deliverables']:
+            for index, month in enumerate([item['month']] + item['updates']):
+                add(month, 0, revision(item['id'], index))
+    due = {}
+    for item in plan['milestones']:
+        due.setdefault(item['month'], []).append(item)
+    lines = ['Project start']
+    for month, items in events.items():
+        items.sort(key=lambda e: e[0])
+        lines.append(f'M{month}: ' + (', '.join(text for _, text in items) if items else '-'))
+        for milestone in due.get(month, []):
+            lines.append(f'### {milestone["id"]}: {milestone["title"] or "[title]"} '
+                         f'({", ".join(milestone["wps"]) or "no work package"})')
+    lines.append('Project end')
+    return '\n'.join(lines) + '\n'
+
+
+def load(plan: dict) -> str:
+    """Markdown table of each participant's leads and involvement."""
+    names, _ = entities(plan)
+    rows = []
+    for partner in plan['participants']:
+        mine = lambda name: partner['acronym'] in names.get(name, ())
+        wps = plan['work_packages']
+        tasks = [t for wp in wps for t in wp['tasks']]
+        joined = [t for t in tasks if any(mine(n) for n in t['participants'])]
+        rows.append([f'{partner["number"]} / {partner["acronym"]}',
+                     sum(mine(wp['lead']) for wp in wps), sum(mine(t['lead']) for t in tasks),
+                     sum(mine(d['lead']) for wp in wps for d in wp['deliverables']),
+                     sum(any(mine(n) for n in wp['participants']) for wp in wps),
+                     len(joined), sum(b - a + 1 for t in joined for a, b in t['months'])])
+    head = ['Participant', 'WP leads', 'Task leads', 'Deliverable leads', 'WPs', 'Tasks', 'Task-months']
+    lines = ['| ' + ' | '.join(head) + ' |', '| --- |' + ' ---: |' * (len(head) - 1)]
+    lines += ['| ' + ' | '.join(str(v) for v in row) + ' |' for row in rows]
+    return '# Partner load\n\nLeads and involvement from the work plan; task-months add the active months of every task joined.\n\n' \
+        + '\n'.join(lines) + '\n'
+
+
+def write_outputs(plan: dict, directory: Path) -> list[Path]:
+    """work-plan.yaml, .csv, -timeline.txt and -load.md in `directory`."""
+    directory.mkdir(parents=True, exist_ok=True)
+    outputs = {'work-plan.yaml': yaml(public(plan)) + '\n', 'work-plan.csv': table_csv(plan),
+               'work-plan-timeline.txt': timeline(plan), 'work-plan-load.md': load(plan)}
+    for name, text in outputs.items():
+        (directory / name).write_text(text, encoding='utf-8')
+    return [directory / name for name in outputs]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=ROOT)
-    parser.add_argument('--output', type=Path, default=ROOT / 'build/work-plan.yaml')
+    parser.add_argument('--output-dir', type=Path, default=ROOT / 'build')
     args = parser.parse_args()
     try:
         plan = read(args.root)
     except (OSError, ValueError, UnicodeError) as error:
         print(f'Cannot read the work plan: {error}', file=sys.stderr)
         return 2
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(yaml(public(plan)) + '\n', encoding='utf-8')
-    print(f'Wrote {args.output}: {len(plan["work_packages"])} work package(s), '
+    written = write_outputs(plan, args.output_dir)
+    print(f'Wrote {", ".join(p.name for p in written)}: {len(plan["work_packages"])} work package(s), '
           f'{len(plan["milestones"])} milestone(s)')
     for issue in plan['issues']:
         print('FAIL:', issue)

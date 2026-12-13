@@ -62,7 +62,7 @@ check-budget: $(VENV)
 	$(PYTHON) scripts/check_budget.py --json build/budget-checks.json
 
 check-work-plan: $(VENV)
-	$(PYTHON) scripts/check_work_plan.py --json build/work-plan-checks.json --yaml build/work-plan.yaml
+	$(PYTHON) scripts/check_work_plan.py --json build/work-plan-checks.json --output-dir build
 
 budget-tables: $(VENV)
 	$(PYTHON) scripts/budget_excel.py "$(BUDGET_XLSX)" --output build/excel-budget

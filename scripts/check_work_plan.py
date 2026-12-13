@@ -222,7 +222,8 @@ def main():
     parser.add_argument('--funding', choices=('standard', 'lump-sum'), default=os.environ.get('FUNDING') or 'standard')
     parser.add_argument('--workbook', type=Path)
     parser.add_argument('--json', type=Path)
-    parser.add_argument('--yaml', type=Path, help='also write the work plan (with budget effort) as YAML')
+    parser.add_argument('--output-dir', type=Path,
+                        help='also write work-plan.yaml (with budget effort), .csv, -timeline.txt and -load.md here')
     args = parser.parse_args()
     root = args.root.resolve()
     workbook = args.workbook or os.environ.get(
@@ -233,11 +234,11 @@ def main():
         print(f'Cannot check the work plan: {error}', file=sys.stderr)
         return 2
     plan = report.pop('plan')
-    for path, text in ((args.yaml, lambda: work_plan.yaml(work_plan.public(plan)) + '\n'),
-                       (args.json, lambda: json.dumps(report, indent=2, ensure_ascii=False) + '\n')):
-        if path:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text(), encoding='utf-8')
+    if args.output_dir:
+        work_plan.write_outputs(plan, args.output_dir)
+    if args.json:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     tasks = sum(len(wp['tasks']) for wp in plan['work_packages'])
     print(f'Work plan: {len(plan["work_packages"])} work package(s), {tasks} task(s), '
           f'{len(plan["milestones"])} milestone(s)')
