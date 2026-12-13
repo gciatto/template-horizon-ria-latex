@@ -1,10 +1,10 @@
 \NeedsTeXFormat{LaTeX2e}[2022-06-01]
-\ProvidesPackage{he-workplan26}[2026/12/13 Horizon Europe work plan: tables 3.1a-3.1d]
+\ProvidesPackage{he-workplan26}[2026/12/13 Horizon Europe work plan: tables 3.1a-3.1e]
 \RequirePackage{he-admin26}
 
 % The work plan lives in part-b/work-plan/: an ordered manifest (work-plan.tex)
-% inputs one file per work package and the milestones. Identifiers are numbered
-% from document order (WP1, T1.1, D1.1, MS1); the first argument of every item
+% inputs one file per work package, the milestones and the risks. Identifiers are
+% numbered from document order (WP1, T1.1, D1.1, MS1, R1); the first argument of every item
 % is an ordinary label, so \ref{task:dmp} prints T1.1.
 %
 % The manifest is read twice: a silent collection pass (labels, rows of tables
@@ -18,6 +18,9 @@
 \int_new:N \g__he_wp_task_int
 \int_new:N \g__he_wp_del_int
 \int_new:N \g__he_wp_ms_int
+\int_new:N \g__he_wp_risk_int
+\tl_new:N \g__he_wp_risk_rows_tl
+\tl_new:N \g__he_wp_risk_official_tl
 \int_new:N \g__he_wp_start_int
 \int_new:N \g__he_wp_end_int
 \int_new:N \l__he_wp_a_int
@@ -129,7 +132,7 @@
 % Every key of every item; scripts/work_plan.py rejects keys an item does not use.
 \clist_const:Nn \c__he_wp_keys_clist
   {title, lead, participants, months, after, objectives, type, dissemination,
-   month, updates, tasks, description, wps, verification}
+   month, updates, tasks, description, wps, verification, likelihood, severity, mitigation}
 \clist_map_inline:Nn \c__he_wp_keys_clist { \tl_new:c { l__he_wp_#1_tl } }
 \keys_define:nn { he/workplan } {
   title .tl_set:N = \l__he_wp_title_tl,
@@ -146,6 +149,9 @@
   description .tl_set:N = \l__he_wp_description_tl,
   wps .clist_set:N = \l__he_wp_wps_tl,
   verification .tl_set:N = \l__he_wp_verification_tl,
+  likelihood .tl_set:N = \l__he_wp_likelihood_tl,
+  severity .tl_set:N = \l__he_wp_severity_tl,
+  mitigation .tl_set:N = \l__he_wp_mitigation_tl,
 }
 \cs_new_protected:Npn \__he_wp_keys:n #1 {
   \clist_map_inline:Nn \c__he_wp_keys_clist { \tl_clear:c { l__he_wp_##1_tl } }
@@ -406,10 +412,53 @@
   \group_end:
 }
 
+% Critical risk (table 3.1e): title, wps, likelihood, severity (Low/Medium/High),
+% description and mitigation. Numbered R1, R2, ... in order.
+\NewDocumentCommand{\HERisk}{m m}{
+  \group_begin:
+  \int_gincr:N \g__he_wp_risk_int
+  \bool_if:NT \l__he_wp_collect_bool {
+    \__he_wp_keys:n {#2}
+    \tl_set:Nx \l__he_wp_id_tl { R \int_use:N \g__he_wp_risk_int }
+    \__he_wp_label:nV {#1} \l__he_wp_id_tl
+    \seq_clear:N \l__he_wp_ints_seq
+    \clist_map_inline:Nn \l__he_wp_wps_tl {
+      \tl_set:Nx \l__he_wp_tmp_tl { \__he_wp_id:n {##1} }
+      \tl_remove_once:Nn \l__he_wp_tmp_tl {WP}
+      \seq_put_right:NV \l__he_wp_ints_seq \l__he_wp_tmp_tl
+    }
+    \__he_wp_sort_ints:N \l__he_wp_ints_seq
+    \seq_clear:N \l__he_wp_out_seq
+    \__he_wp_runs:Nn \l__he_wp_ints_seq {}
+    \tl_set:Nx \l__he_wp_list_tl { \seq_use:Nn \l__he_wp_out_seq {,~} }
+    \__he_wp_period:V \l__he_wp_description_tl
+    \tl_gput_right:Nx \g__he_wp_risk_rows_tl {
+      \exp_not:n { \textbf } { \l__he_wp_id_tl : ~ \__he_wp_or:Nn \l__he_wp_title_tl {risk} } &
+      \__he_wp_or:Nn \l__he_wp_list_tl {WP(s)} &
+      \__he_wp_or:Nn \l__he_wp_likelihood_tl {L/M/H} & \__he_wp_or:Nn \l__he_wp_severity_tl {L/M/H}
+      \exp_not:n { \\* \hline \multicolumn{4} } { | p { \exp_not:N \__he_wp_full: } | }
+      { \__he_wp_or:Nn \l__he_wp_description_tl {description}
+        \exp_not:V \l__he_wp_period_tl \c_space_tl
+        \exp_not:n { \textbf{Mitigation:} } ~ \__he_wp_or:Nn \l__he_wp_mitigation_tl {mitigation~measures} }
+      \exp_not:n { \\ \hline }
+    }
+    \__he_wp_ids:NN \l__he_wp_wps_tl \l__he_wp_wps_tl
+    \tl_gput_right:Nx \g__he_wp_risk_official_tl {
+      \exp_not:n { \textbf } { \l__he_wp_id_tl : ~ \__he_wp_or:Nn \l__he_wp_title_tl {risk} } .~
+      \tl_if_blank:VF \l__he_wp_description_tl { \exp_not:V \l__he_wp_description_tl \c_space_tl }
+      (\__he_wp_or:Nn \l__he_wp_likelihood_tl {likelihood};~\__he_wp_or:Nn \l__he_wp_severity_tl {severity}) &
+      \__he_wp_or:Nn \l__he_wp_wps_tl {WP(s)} & \__he_wp_or:Nn \l__he_wp_mitigation_tl {mitigation~measures}
+      \exp_not:n { \\ \hline }
+    }
+  }
+  \group_end:
+}
+
 \cs_new_protected:Npn \__he_wp_pass:n #1 {
   \group_begin:
     \int_gzero:N \g__he_wp_int
     \int_gzero:N \g__he_wp_ms_int
+    \int_gzero:N \g__he_wp_risk_int
     #1
     \input{\c__he_wp_manifest_tl}
   \group_end:
@@ -532,6 +581,7 @@
         { \tl_if_empty:NF \l__he_wp_tmp_tl { ;~ } \exp_not:n { \textbf{updated:} } ~ \exp_not:V \l__he_wp_group_tl }
     }
   }
+  \__he_wp_period:n {#5}
   \tl_put_right:Nx \l__he_wp_lists_tl {
     \exp_not:n { \textbf } { #1 : ~ \tl_if_blank:nTF {#2} { \exp_not:n { \HEPlaceholder{name} } } { \exp_not:n {#2} } } &
     \tl_if_blank:VTF \l__he_wp_list_tl { \exp_not:n { \HEPlaceholder{WP(s)} } } { \exp_not:V \l__he_wp_list_tl } &
@@ -539,13 +589,25 @@
     \exp_not:n { \\* \hline \multicolumn{3} } { | p { \exp_not:N \__he_wp_full: } | }
     { \tl_if_blank:nTF {#5} { \exp_not:n { \HEPlaceholder{evidence~/~indicator} } } { \exp_not:n {#5} }
       \tl_if_empty:NF \l__he_wp_tmp_tl
-        { \__he_wp_period:n {#5} \c_space_tl \exp_not:V \l__he_wp_tmp_tl . } }
+        { \exp_not:V \l__he_wp_period_tl \c_space_tl \exp_not:V \l__he_wp_tmp_tl . } }
     \exp_not:n { \\ \hline }
   }
 }
-% A full stop after text that does not already end with one.
-\cs_new:Npn \__he_wp_period:n #1
-  { \tl_if_blank:nF {#1} { \str_if_eq:eeF { \str_item:nn {#1} {-1} } {.} {.} } }
+% \l__he_wp_period_tl: a full stop if #1 is not blank and does not end with one
+% (closing braces ignored, so \HEPlaceholder{... .} counts as ending with one).
+\tl_new:N \l__he_wp_period_tl
+\str_new:N \l__he_wp_period_str
+\cs_new_protected:Npn \__he_wp_period:n #1 {
+  \str_set:Nn \l__he_wp_period_str {#1}
+  \str_remove_all:NV \l__he_wp_period_str \c_right_brace_str
+  \str_remove_all:Nn \l__he_wp_period_str { ~ }
+  \tl_set:Nx \l__he_wp_period_tl {
+    \bool_lazy_or:nnF { \str_if_empty_p:N \l__he_wp_period_str }
+      { \str_if_eq_p:ee { \str_item:Nn \l__he_wp_period_str {-1} } {.} } {.}
+  }
+}
+\cs_generate_variant:Nn \__he_wp_period:n { V }
+\cs_generate_variant:Nn \str_remove_all:Nn { NV }
 % #1 WP numbers, #2 true: first deliveries, false: updates -> \l__he_wp_group_tl.
 \cs_new_protected:Npn \__he_wp_ms_deliverables:nN #1#2 {
   \seq_clear:N \l__he_wp_out_seq
@@ -604,6 +666,29 @@
   \par\nobreak\vspace{3bp}
   \refstepcounter{hefigure}\label{#3}
   \noindent\textbf{Figure~\thehefigure{}:}\quad #2\par\addvspace{5bp}
+}
+% Table 3.1e. Without any \HERisk, two placeholder rows remain.
+\NewDocumentCommand{\HERiskTable}{}{
+  \HEWorkPlanCollect
+  \__he_wp_if_compact:TF {
+    \__he_wp_table:nnn { 3.2, 1, 0.9, 0.9 }
+      { \textbf{Risk} & \textbf{WPs} & \textbf{Likelihood} & \textbf{Severity} }
+      { \tl_if_empty:NTF \g__he_wp_risk_rows_tl
+          { \__he_wp_risk_blank: \__he_wp_risk_blank: } { \tl_use:N \g__he_wp_risk_rows_tl } }
+  } {
+    \__he_wp_table:nnn { 2, 0.9, 2 }
+      { \textbf{Description~of~risk;~indicate~(i)~likelihood~and~(ii)~severity:~Low~/~Medium~/~High} &
+        \textbf{Work~package(s)~involved} & \textbf{Proposed~risk-mitigation~measures} }
+      { \tl_if_empty:NTF \g__he_wp_risk_official_tl
+          { \__he_wp_risk_official_blank: \__he_wp_risk_official_blank: } { \tl_use:N \g__he_wp_risk_official_tl } }
+  }
+}
+\cs_new_protected:Npn \__he_wp_risk_blank: {
+  \HEPlaceholder{risk} & \HEPlaceholder{WP(s)} & \HEPlaceholder{L/M/H} & \HEPlaceholder{L/M/H} \\* \hline
+  \multicolumn{4}{|p{\__he_wp_full:}|}{\HEPlaceholder{description}~\textbf{Mitigation:}~\HEPlaceholder{mitigation~measures}} \\ \hline
+}
+\cs_new_protected:Npn \__he_wp_risk_official_blank: {
+  \HEPlaceholder{risk;~likelihood;~severity} & \HEPlaceholder{WP(s)} & \HEPlaceholder{mitigation~measures} \\ \hline
 }
 \ExplSyntaxOff
 \endinput

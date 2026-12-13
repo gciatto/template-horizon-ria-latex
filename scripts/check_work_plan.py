@@ -20,6 +20,7 @@ import work_plan
 
 TYPES = ('R', 'DEM', 'DEC', 'DATA', 'DMP', 'ETHICS', 'SECURITY', 'OTHER')
 LEVELS = ('PU', 'SEN', 'R-UE/EU-R', 'C-UE/EU-C', 'S-UE/EU-S')
+RATINGS = ('Low', 'Medium', 'High')  # risk likelihood and severity (table 3.1e)
 EARLY = 6  # DMP and dissemination/exploitation plan, per the table 3.1c guidance
 
 
@@ -125,6 +126,15 @@ def check(root=ROOT, strict=False, funding='standard', workbook=None):
             starts = [spans[wp] for wp in item['wps'] if spans.get(wp) is not None]
             if starts and item['month'] < min(starts):
                 warnings.append(f'{item["where"]}: {item["id"]} is due before its work packages start')
+
+    if not plan['risks']:
+        incomplete.append(f'{work_plan.MANIFEST.as_posix()}: no critical risks (\\HERisk) for table 3.1e')
+    for item in plan['risks']:
+        for key in ('title', 'wps', 'likelihood', 'severity', 'description', 'mitigation'):
+            need(item, key, 'mitigation measures' if key == 'mitigation' else None)
+        for key in ('likelihood', 'severity'):
+            if item[key] and item[key] not in RATINGS:
+                errors.append(f'{item["where"]}: {item["id"]} {key} {item[key]!r} is not one of {", ".join(RATINGS)}')
 
     # Dependency cycles: depth-first search over "after" edges.
     state = {}
@@ -245,7 +255,7 @@ def main():
         args.json.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     tasks = sum(len(wp['tasks']) for wp in plan['work_packages'])
     print(f'Work plan: {len(plan["work_packages"])} work package(s), {tasks} task(s), '
-          f'{len(plan["milestones"])} milestone(s)')
+          f'{len(plan["milestones"])} milestone(s), {len(plan["risks"])} risk(s)')
     for message in report['notices']:
         print('NOTE:', message)
     for message in report['warnings']:

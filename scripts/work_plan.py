@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read the TeX work plan (part-b/work-plan/) into plain data, as he-workplan26.sty does.
 
-Identifiers follow document order: WP<n>, T<n>.<m>, D<n>.<k>, MS<j>. Work-package
+Identifiers follow document order: WP<n>, T<n>.<m>, D<n>.<k>, MS<j>, R<i>. Work-package
 spans and participants are inferred from tasks. Partner groups come from Part A
 (an affiliated entity linked to its beneficiary) and from \\HEPartnerGroup.
 The result is written as YAML with the standard library only.
@@ -23,10 +23,11 @@ KEYS = {
     'task': {'title', 'lead', 'participants', 'months', 'after'},
     'deliverable': {'title', 'description', 'lead', 'type', 'dissemination', 'month', 'updates', 'tasks'},
     'milestone': {'title', 'wps', 'month', 'verification'},
+    'risk': {'title', 'wps', 'likelihood', 'severity', 'description', 'mitigation'},
 }
 LISTS = {'participants', 'months', 'after', 'updates', 'tasks', 'wps'}
 TOKEN = re.compile(r'\\(?:(begin|end)\s*\{(HEWorkPackage|HETask)\}|'
-                   r'(HEDeliverable|HEMilestone|HEPartnerGroup|HEPartnerLocation|input)(?![A-Za-z@]))')
+                   r'(HEDeliverable|HEMilestone|HERisk|HEPartnerGroup|HEPartnerLocation|input)(?![A-Za-z@]))')
 # Organisation types shown on the partner map, from the Part A legal-status answers (first match).
 KINDS = (('organisation.higher_education', 'Higher education'), ('organisation.research_organisation', 'Research'),
          ('organisation.sme_self_declared', 'SME'), ('organisation.public_body', 'Public body'))
@@ -115,7 +116,7 @@ class Reader:
     def __init__(self, root: Path):
         self.root = root
         self.macros = metadata_macros(root)
-        self.plan = {'groups': {}, 'locations': {}, 'work_packages': [], 'milestones': []}
+        self.plan = {'groups': {}, 'locations': {}, 'work_packages': [], 'milestones': [], 'risks': []}
         self.issues = []          # (location, message): structural errors found while reading
         self.labels = {}          # label -> identifier
         self.wp = self.task = None
@@ -138,7 +139,8 @@ class Reader:
             self.warn(where, f'duplicate label {label}')
         data = {'id': None, 'label': label, 'where': where}
         order = ('title', 'lead', 'participants', 'months', 'after', 'type', 'dissemination', 'month',
-                 'updates', 'tasks', 'wps', 'objectives', 'description', 'verification')
+                 'updates', 'tasks', 'wps', 'likelihood', 'severity', 'objectives', 'description',
+                 'verification', 'mitigation')
         for key in sorted(KEYS[kind], key=order.index):
             value = values.get(key, '')
             try:
@@ -241,6 +243,13 @@ class Reader:
                 item['id'] = f'MS{len(self.plan["milestones"]) + 1}'
                 self.plan['milestones'].append(item)
                 self.labels[item['label']] = item['id']
+            elif command == 'HERisk':
+                if self.wp:
+                    raise ValueError(f'{where}: risks belong outside work packages')
+                item = self.item('risk', args[0], args[1], where)
+                item['id'] = f'R{len(self.plan["risks"]) + 1}'
+                self.plan['risks'].append(item)
+                self.labels[item['label']] = item['id']
         if self.wp and depth > 0:
             raise ValueError(f'{relative.as_posix()}: {self.wp["id"]} is not closed in its file')
 
@@ -302,6 +311,10 @@ def read(root: Path = ROOT) -> dict:
     for item in plan['milestones']:
         item['title'], item['verification'] = reader.text(item['title']), reader.text(item['verification'])
         item['wps'] = reader.resolve(item['wps'], 'WP', item['where'])
+    for item in plan['risks']:
+        for key in ('title', 'likelihood', 'severity', 'description', 'mitigation'):
+            item[key] = reader.text(item[key])
+        item['wps'] = reader.resolve(item['wps'], 'WP', item['where'])
     plan['labels'] = reader.labels
     plan['issues'] = reader.issues
     return plan
@@ -358,7 +371,7 @@ def public(plan: dict) -> dict:
         if isinstance(value, list):
             return [clean(v) for v in value]
         return value
-    return clean({k: plan[k] for k in ('project', 'participants', 'groups', 'work_packages', 'milestones')
+    return clean({k: plan[k] for k in ('project', 'participants', 'groups', 'work_packages', 'milestones', 'risks')
                   if k in plan} | ({'effort': plan['effort']} if 'effort' in plan else {}))
 
 
@@ -392,7 +405,7 @@ def yaml(value, indent=0) -> str:
 
 
 def table_csv(plan: dict) -> str:
-    """One row per work package, task, deliverable and milestone."""
+    """One row per work package, task, deliverable, milestone and risk."""
     import csv
     import io
     out = io.StringIO()
@@ -412,6 +425,8 @@ def table_csv(plan: dict) -> str:
     for item in plan['milestones']:
         write(['milestone', item['id'], ';'.join(item['wps']), item['title'], '', item['month'],
                          item['month'], ''])
+    for item in plan.get('risks', []):
+        write(['risk', item['id'], ';'.join(item['wps']), item['title'], '', '', '', ''])
     return out.getvalue()
 
 
