@@ -43,7 +43,7 @@ Task description: activities, quantified work, who performs it.
 
 | Item | Keys |
 | --- | --- |
-| `HEWorkPackage` | `title`, `lead`, `objectives` |
+| `HEWorkPackage` | `title`, `lead`, `objectives`, `description` (optional run-in introduction in the compact table 3.1b) |
 | `HETask` | `title`, `lead`, `participants`, `months`, `after`; the body is the description |
 | `HEDeliverable` | `title`, `description`, `lead`, `type`, `dissemination`, `month`, `updates`, `tasks` |
 | `HEMilestone` | `title`, `wps`, `month`, `verification` |
@@ -72,6 +72,21 @@ Task description: activities, quantified work, who performs it.
 | Lead participant number (3.1a) | Part A partner manifest |
 | Work-package person-months (3.1a) | Sum of the Excel effort column (table 3.1f) |
 | Deliverable order (3.1c) | Delivery month, then work package and position |
+| Duration (compact 3.1a) | End month − start month + 1 |
+| "Participants: ALL" (compact 3.1b) | The task's leader and participants cover every Part A participant |
+| Delivered/updated (compact 3.1d) | Deliverables of the milestone's WPs first delivered, or revised, after the previous milestone and no later than this one; runs compressed (D1.1–3) |
+
+## Table layouts
+
+Tables 3.1a–3.1d use a compact layout by default, adapted from submitted
+proposals: the leader as `number/short name`, a duration column, one boxed
+block per work package with run-in objectives and task paragraphs, and
+two-row deliverable and milestone entries with the description or means of
+verification on the second row. `\HEWorkPlanLayout{official}` in `part-b.tex`
+restores the V5.1 columns. The data and the checks are the same in both.
+`\HETableTitle[note]{3.1x}{Title}` adds a note after a table title and
+`\HETableRemark{...}` a remark line; 3.1c prints one automatically when a
+deliverable has updates.
 
 Blank values print as visible placeholders. TeX renders the tables itself, so a
 direct LaTeX compilation (without Make or Python) still shows complete tables.
