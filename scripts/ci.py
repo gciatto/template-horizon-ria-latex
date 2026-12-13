@@ -147,7 +147,7 @@ def check_detail(root, result):
         return f"Exit code {result.get('returncode', 'unknown')}"
     if result.get("status") != "passed":
         return "No completed result"
-    reports = {"admin": "admin-checks.json", "budget": "budget-checks.json",
+    reports = {"admin": "admin-checks.json", "budget": "budget-checks.json", "work-plan": "work-plan-checks.json",
                "a-pdf": "part-a-counts.json", "b-pdf": "counts.json"}
     report = read_json(root / "build" / reports[result["id"]]) if result.get("id") in reports else {}
     if result.get("id") == "admin" and report:
@@ -156,6 +156,9 @@ def check_detail(root, result):
                 f"{len(report.get('incomplete', []))} unfinished items")
     if result.get("id") == "budget" and report:
         return f"{len(report.get('rows', []))} partner(s); {len(report.get('incomplete', []))} unfinished items"
+    if result.get("id") == "work-plan" and report:
+        return (f"{len(report.get('warnings', []))} warning(s); {len(report.get('incomplete', []))} unfinished items; "
+                f"effort cross-check {'run' if report.get('effort_checked') else 'skipped'}")
     if "pages" in report:
         cap = report.get("page_limit")
         return f"{report['pages']} / {cap} pages" if cap is not None else f"{report['pages']} pages; no page cap"
