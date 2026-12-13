@@ -37,7 +37,7 @@ def add_partner(number,acronym,role='partner',root=ROOT,workbook=None):
     text=(DATA/'partner-admin-form.tex.in').read_text(encoding='utf-8')
     for key,value in {'@@NUMBER@@':str(number),'@@ACRONYM@@':acronym.upper(),'@@ROLE@@':role}.items():
         text=text.replace(key,value)
-    body=manifest.read_text(encoding='utf-8') if manifest.exists() else '% Partner list, in participant number order.\n'
+    body=manifest.read_text(encoding='utf-8') if manifest.exists() else '% !TEX root = ../../part-a.tex\n% Partner list, in participant number order.\n'
     # Preserve comments and user formatting; only insert the additional input.
     insertion=len(body)
     for (target,),start in args_of(body,'input',1):
