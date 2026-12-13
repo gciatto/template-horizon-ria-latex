@@ -121,6 +121,7 @@ state separate.
 | `part-b/work-plan/` | Work packages, tasks, deliverables, milestones, risks and partner map locations: tables 3.1a–3.1e, figures, budget WPs and effort checks |
 | `part-b/sections/`, `part-b/tables/` | Part B content, impact canvas and implementation tables 3.1a–3.1h |
 | `part-b/ai-use-declaration.tex` | AI-use declaration, printed as footnote 1 on the Part B title; `\HEAIUseDeclarationfalse` in `part-b.tex` removes it |
+| `part-b.tex` switches | `\HEAIUseDeclarationtrue/false`; `\HEWorkPlanLayout{official}` for the V5.1 tables 3.1a–3.1e; `\HEAcronymExpansion{\HEInitial{E}xample ...}` prints the title box as "ACRONYM – Expansion" with the acronym's letters underlined |
 | `bibliography.bib` | Bibliographic entries; initially one example |
 
 `part-a.tex` and `part-b.tex` are the only root `.tex` files. They load the shared
