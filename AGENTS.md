@@ -30,8 +30,12 @@ the requested change.
   The rendered component is named **Part B**.
 - `part-b/work-plan/` is the single source of work packages, tasks, deliverables,
   milestones and partner groups (`docs/work-plan.md`). Tables 3.1a–3.1d, the
-  budget's WPs/leaders (`make budget-sync`), the effort cross-check and
-  `build/work-plan.yaml` derive from it; never duplicate those values elsewhere.
+  budget's WPs/leaders (`make budget-sync`), the effort cross-check, the
+  Gantt/PERT/partner-map figures (`scripts/work_plan_figures.py`, drawn into
+  `build/work-plan-figures/` by the Part B build) and the `build/work-plan*`
+  reports derive from it; never duplicate those values elsewhere. Partner map
+  coordinates are typed in `locations.tex`; do not geocode partner addresses
+  through online services.
 - `he-ria26.sty` owns shared typography, layout, headings and guidance;
   `he-admin26.sty` owns administrative rendering and partner inclusion modes;
   `he-workplan26.sty` owns work-plan collection, numbering and tables 3.1a–3.1d.
@@ -93,7 +97,8 @@ the requested change.
 ## Build and validation
 
 - Use pdfLaTeX, BibTeX and existing packages. Excel tools use `openpyxl` from
-  `requirements-budget.txt`. Keep other dependencies minimal and
+  `requirements-budget.txt`. The optional partner map uses matplotlib and cartopy
+  from `requirements-figures.txt`; builds must succeed without them. Keep other dependencies minimal and
   compilation independent of shell escape or Python source-generation steps.
 - `make` builds both parts with and without guidance; `make check` checks draft
   values, budgets and both clean PDFs. Blank fields are allowed at this stage.

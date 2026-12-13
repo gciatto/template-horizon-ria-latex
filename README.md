@@ -27,7 +27,7 @@ Install the tools once on Ubuntu/Debian:
 ```sh
 sudo apt-get update
 sudo apt-get install --no-install-recommends \
-  make python3 python3-openpyxl latexmk poppler-utils \
+  make python3 python3-openpyxl python3-matplotlib python3-cartopy latexmk poppler-utils \
   texlive-latex-base texlive-latex-recommended texlive-latex-extra \
   texlive-fonts-recommended
 ```
@@ -35,7 +35,9 @@ sudo apt-get install --no-install-recommends \
 TeX Live or MacTeX with the same packages also works. The engine is pdfLaTeX,
 with BibTeX for references. Excel budgets additionally require `openpyxl`:
 by default Make creates `.venv` on first use and installs
-`requirements-budget.txt` into it (reinstalling when that file changes).
+`requirements-budget.txt` into it (reinstalling when that file changes),
+together with `requirements-figures.txt` (matplotlib and cartopy) for the
+partner map; if those do not install, the build continues without the map.
 To use an existing interpreter instead, for example with the distribution's
 `python3-openpyxl` package, pass it explicitly: `make PYTHON=python3`.
 The TeX-only workflow uses the Python standard library.
@@ -56,7 +58,7 @@ make a               # Build only Part A, in both modes
 make b               # Build only Part B, in both modes
 make pages           # Count pages in both clean PDFs
 make chars           # Report text statistics and field-length checks
-make check-work-plan # Check the work plan and its effort; write build/work-plan.yaml
+make check-work-plan # Check the work plan and its effort; write its reports under build/
 make strict          # Also require complete administrative data
 make test            # Run regression tests
 make ci              # Run all CI checks with individual logs and a summary
@@ -98,6 +100,8 @@ state separate.
 | `build/part-a-counts.json` | Part A page sizes, page count and extracted-text statistics |
 | `build/counts.json` | Part B page sizes, page count, active page cap and extracted-text statistics |
 | `build/work-plan-checks.json`, `build/work-plan.yaml` | Work-plan errors, warnings and gaps; the work plan as data, with budget effort |
+| `build/work-plan.csv`, `build/work-plan-timeline.txt`, `build/work-plan-load.md` | Work-plan items as rows, month-by-month events, and each partner's leads and involvement |
+| `build/work-plan-figures/` | Gantt and PERT charts (TikZ) and the partner map (PDF) included in Part B |
 | `build/ci/summary.md`, `build/ci/results.json` | Human-readable CI summary and individual check results, produced by `make ci` |
 
 ## Files to edit
@@ -114,7 +118,7 @@ state separate.
 | `part-a/ethics/security-questions.tex` | Security answers and explanatory fields |
 | `part-a/ethics/security-self-assessment.tex` | Security narrative |
 | `part-a/part-a-other.tex` | Call-specific administrative questions |
-| `part-b/work-plan/` | Work packages, tasks, deliverables and milestones: tables 3.1a–3.1d, budget WPs and effort checks |
+| `part-b/work-plan/` | Work packages, tasks, deliverables, milestones and partner map locations: tables 3.1a–3.1d, figures, budget WPs and effort checks |
 | `part-b/sections/`, `part-b/tables/` | Part B content, impact canvas and implementation tables 3.1a–3.1h |
 | `bibliography.bib` | Bibliographic entries; initially one example |
 
@@ -159,8 +163,11 @@ field is a maintainer change that also extends the checker.
 Declare each work package, with its tasks and deliverables, in its own file
 under `part-b/work-plan/`, and the milestones in `milestones.tex`. Identifiers
 (WP1, T1.1, D1.1, MS1) follow the order of the manifest `work-plan.tex`, and
-each item's label works with `\ref`. Tables 3.1a–3.1d, the budget's work
-packages and leaders and the effort cross-check derive from these files. The
+each item's label works with `\ref`. Tables 3.1a–3.1d, the Gantt and PERT
+charts, the budget's work packages and leaders and the effort cross-check derive
+from these files. `locations.tex` places each partner on the map of section 3.2
+(latitude and longitude, typed in so no address is sent to a geocoding
+service). The
 sample plan has six work packages over 36 months; replace it. Syntax, inferred
 values and every check are in [docs/work-plan.md](docs/work-plan.md).
 
