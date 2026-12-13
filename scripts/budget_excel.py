@@ -216,26 +216,31 @@ def display(value, money=False):
     return text.rstrip('0').rstrip('.') if not money and '.' in text else text
 
 
-def cells(headers, rows, totals, *, money=False, bold=None):
-    """Rendered header and body cells, including the total row."""
+def cells(headers, rows, totals, *, money=False, bold=None, zeros=False):
+    """Rendered header and body cells, including the total row.
+
+    bold: (row, column) cells of work-package leaders; zeros: mark entered zeros.
+    """
     head = [r'\textbf{' + tex(h) + '}' for h in headers]
     body = []
     for index, row in enumerate(rows):
         values = [tex(row[0])]
         for column, value in enumerate(row[1:]):
             rendered = display(value, money)
-            values.append(r'\textbf{' + rendered + '}' if bold and (index, column) in bold else rendered)
+            if zeros and value is not None and Decimal(value) == 0:
+                rendered = r'\HEZeroEffort{' + rendered + '}'
+            values.append(r'\HELeaderEffort{' + rendered + '}' if bold and (index, column) in bold else rendered)
         body.append(values)
     body.append([r'\textbf{Total}', *(display(value, money) for value in totals)])
     return head, body
 
 
-def table(headers, rows, totals, *, money=False, bold=None):
+def table(headers, rows, totals, *, money=False, bold=None, zeros=False):
     """One split panel: 11bp type, repeated headers and page breaks."""
     count = len(headers) - 1
     width = (180 - 58 - 2 * (count + 1) * 2.2) / count
     columns = '|L{58mm}|' + (f'>{{\\raggedleft\\arraybackslash}}p{{{width - 0.8:.2f}mm}}|' * count)
-    head, body = cells(headers, rows, totals, money=money, bold=bold)
+    head, body = cells(headers, rows, totals, money=money, bold=bold, zeros=zeros)
     heading = r'\rowcolor{HETableGrey} ' + ' & '.join(head) + r' \\ \hline'
     lines = [r'\begingroup\setlength{\tabcolsep}{2.2mm}', r'\begin{longtable}{' + columns + '}',
              r'\hline', heading, r'\endfirsthead', r'\hline', heading, r'\endhead']
@@ -311,7 +316,7 @@ def generate(root, workbook, directory, funding='standard'):
             bold.update((index, column) for column, wp in enumerate(panel) if data['leaders'].get(wp) == row['number'])
         totals = [total([row['effort'][wp] for row in data['rows']]) for wp in panel]
         totals.append(total([total(list(row['effort'].values())) for row in data['rows']]))
-        return render(['Participant', *panel, 'Total PM'], rows, totals, bold=bold)
+        return render(['Participant', *panel, 'Total PM'], rows, totals, bold=bold, zeros=True)
     # Split fallback: four WP columns per panel keep table text at its required 11bp.
     panels = [effort_table(wps[start:start + 4], table) for start in range(0, len(wps), 4)]
     effort.append(effort_table(wps, lambda *args, **style: fitted(*args, panels, **style)))

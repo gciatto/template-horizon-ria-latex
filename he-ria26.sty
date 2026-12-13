@@ -45,6 +45,11 @@
 \definecolor{HEFooterGrey}{HTML}{D9D9D9}
 \definecolor{HEHeaderGrey}{HTML}{777777}
 \definecolor{HETableGrey}{HTML}{F2F2F2}
+% Table 3.1f: a work-package leader's person-months, and explicit zero effort.
+\definecolor{HELeaderBlue}{HTML}{0047AB}
+\definecolor{HEZeroRed}{HTML}{C00000}
+\newcommand{\HELeaderEffort}[1]{\textcolor{HELeaderBlue}{\textbf{#1}}}
+\newcommand{\HEZeroEffort}[1]{\textcolor{HEZeroRed}{#1}}
 
 % 11bp is exactly 11 physical PDF/PostScript points. The article class's
 % nominal [11pt] alone gives 10.95 TeX points, which is slightly smaller.

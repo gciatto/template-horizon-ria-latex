@@ -1,11 +1,13 @@
 % Keep the heading and guidance with the initial staff-effort table.
 \Needspace{16\baselineskip}
-\HETableTitle{3.1f}{Summary of staff effort}
+\HETableTitle[leaders' person-months in \HELeaderEffort{blue bold}; \HEZeroEffort{0} = no effort]{3.1f}{Summary of staff effort}
 \label{tab:staff-effort}
 \begin{heguidance}
 Show person-months over the whole project for every participant and work
 package. Identify the work-package leader by putting that participant's
-person-month figure for the work package in bold. Add/remove WP columns and
+person-month figure for the work package in bold (\texttt{\textbackslash
+HELeaderEffort} prints it in blue bold; \texttt{\textbackslash HEZeroEffort}
+marks an explicit zero in red). Add/remove WP columns and
 participant rows as needed. Check all row/column totals against table 3.1a and
 the Part A budget. With \texttt{make BUDGET\_XLSX=budget.xlsx}, this table is
 generated from the partner worksheets; identify WP leaders there.
