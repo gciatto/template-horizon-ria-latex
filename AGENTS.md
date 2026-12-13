@@ -48,6 +48,8 @@ the requested change.
   goes in `scripts/` if useful to authors on any OS, otherwise (including
   OS-specific setup) in `.github/scripts/`.
   Internal schemas/scaffolds under `scripts/data/` are maintained with the tools.
+- `renovate.json` lets Renovate update the workflow's actions and
+  `requirements.txt`. Reference actions by version tag (`@v7.0.1`) so it can.
 
 ## Proposal content and presentation
 

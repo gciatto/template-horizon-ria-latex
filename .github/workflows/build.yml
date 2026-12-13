@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install test dependencies
@@ -39,7 +39,7 @@ jobs:
     steps:
       - name: Check out sources
         id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install build dependencies
@@ -70,7 +70,7 @@ jobs:
       - name: Upload compiled PDFs
         id: pdfs
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: he-ria26-${{ steps.version.outputs.version || github.run_id }}-pdfs
           path: |
@@ -81,7 +81,7 @@ jobs:
       - name: Upload validated release assets
         id: release_assets
         if: steps.package.outcome == 'success'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: he-ria26-${{ steps.version.outputs.version }}
           path: dist/
@@ -90,7 +90,7 @@ jobs:
       - name: Upload compilation logs and check reports
         id: logs
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: he-ria26-${{ steps.version.outputs.version || github.run_id }}-logs
           path: |
@@ -126,13 +126,13 @@ jobs:
       contents: write
     steps:
       - name: Check out CI scripts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
       - name: Download validated assets
         id: download
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           name: he-ria26-${{ needs.build.outputs.version }}
           path: dist
