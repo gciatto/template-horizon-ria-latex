@@ -96,6 +96,13 @@ class AdminTests(unittest.TestCase):
         self.assertTrue(any(second.name in e and 'contact.first_name' in e for e in report['errors']))
         self.assertFalse(any(self.partner.name in e and 'contact.first_name' in e for e in report['errors']))
 
+    def test_countries_without_a_part_b_code_are_warned_about(self):
+        for value, warned in (('Greece', False), (' united kingdom ', False), ('EL', False), ('Narnia', True)):
+            with self.subTest(value=value):
+                self.replace_field(self.partner, 'organisation.country', value)
+                warnings = '\n'.join(check(self.root)['warnings'])
+                self.assertEqual('has no code in he-countries26.def' in warnings, warned)
+
     def test_invalid_date_and_duplicate_record_field_fail_in_draft(self):
         self.replace_field(self.partner,'organisation.sme_validation_date','31/02/2026')
         source=self.partner.read_text().replace(r'\AField{organisation.pic}{}',r'\AField{organisation.pic}{}'+'\n'+r'\AField{organisation.pic}{123456789}')

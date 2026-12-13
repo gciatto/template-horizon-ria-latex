@@ -31,6 +31,17 @@ PARTNER = r"""\begin{ARecord}{participant}
 \AField{budget.total_eligible_eur}{125.00}
 \end{ARecord}
 """
+AFFILIATED = r"""\begin{ARecord}{participant}
+\AField{participant.number}{2}
+\AField{participant.role}{affiliated}
+\AField{organisation.legal_name}{AFFILIATEDNAME}
+\AField{organisation.short_name}{AFF}
+\AField{organisation.country}{greece}
+\end{ARecord}
+\begin{ARecord}{budget_row}
+\AField{budget.participant_number}{2}
+\end{ARecord}
+"""
 
 
 @unittest.skipIf(MISSING, 'Missing LaTeX integration tools: ' + ', '.join(MISSING))
@@ -47,8 +58,10 @@ class AdminLayoutTests(unittest.TestCase):
         shutil.copy2(ROOT / '.latexmkrc', root / '.latexmkrc')
         (root / 'part-a/partners').mkdir(parents=True)
         (root / 'part-a/partners/partner-1-UNI-admin-form.tex').write_text(PARTNER)
+        (root / 'part-a/partners/partner-2-AFF-admin-form.tex').write_text(AFFILIATED)
         (root / 'part-a/partners/participants.tex').write_text(
-            r'\input{part-a/partners/partner-1-UNI-admin-form.tex}' + '\n')
+            r'\input{part-a/partners/partner-1-UNI-admin-form.tex}' + '\n'
+            + r'\input{part-a/partners/partner-2-AFF-admin-form.tex}' + '\n')
         cls.results = {}
         for part, funding in [('B', 'standard'), ('A', 'standard'), ('A', 'lump-sum')]:
             name = f'part-{part}-{funding}'
@@ -77,6 +90,11 @@ class AdminLayoutTests(unittest.TestCase):
         self.assertEqual(text.count('UNIQUEPARTNERNAME'), 1)
         self.assertRegex(text, r'Short name')
         self.assertRegex(text, r'(?m)^UNI$')  # the short name has its own column
+        self.assertRegex(text, r'(?m)^IT$')   # countries print as EU codes
+        self.assertRegex(text, r'(?m)^EL$')
+        self.assertNotIn('Italy', text)
+        self.assertNotIn('Coordinator', text)
+        self.assertIn('AFFILIATEDNAME (Affiliated entity)', text.replace('\n', ' '))
         self.assertNotIn('PRIVATECONTACTMARKER', text)
         self.assertNotIn('125.00', text)
         self.assertEqual(metadata['document_part'], 'B')
