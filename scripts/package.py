@@ -88,12 +88,20 @@ def main():
         reports = {"part-b-checks": root / "build/counts.json",
                    "part-a-checks": root / "build/part-a-counts.json",
                    "admin-checks": root / "build/admin-checks.json",
-                   "budget-checks": root / "build/budget-checks.json"}
+                   "budget-checks": root / "build/budget-checks.json",
+                   "work-plan-checks": root / "build/work-plan-checks.json",
+                   "ci-results": root / "build/ci/results.json"}
         for name, report in reports.items():
             if report.is_file():
                 target = dist / f"he-ria26-{version}-{name}.json"
                 shutil.copyfile(report, target)
                 outputs.append(target)
+        # The CI summary of this build, also used as the release notes.
+        summary = root / "build/ci/summary.md"
+        if summary.is_file():
+            target = dist / f"he-ria26-{version}-checks.md"
+            shutil.copyfile(summary, target)
+            outputs.append(target)
         checksums = dist / f"he-ria26-{version}-SHA256SUMS.txt"
         checksums.write_text("".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in outputs), encoding="ascii")
         for path in [*outputs, checksums]:

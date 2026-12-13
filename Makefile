@@ -86,7 +86,8 @@ test: $(VENV)
 ci: $(VENV)
 	$(PYTHON) scripts/ci.py run
 
-dist: $(VENV) all check test
+# make ci builds all four PDFs and runs every check; its summary becomes the release notes.
+dist: $(VENV) ci
 	$(PYTHON) scripts/package.py --require-pdfs
 
 clean:

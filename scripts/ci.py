@@ -26,22 +26,28 @@ class Check:
 
 
 def default_checks():
+    # The regression tests run first: a broken script would make every later result unreliable.
     return [
-        Check("a-guidance", "Compile Part A with guidance", ("make", "guidance-a")),
-        Check("b-guidance", "Compile Part B with guidance", ("make", "guidance-b")),
-        Check("a-clean", "Compile clean Part A", ("make", "submission-a")),
-        Check("b-clean", "Compile clean Part B", ("make", "submission-b")),
-        Check("admin", "Administrative fields and character limits", ("make", "check-admin")),
-        Check("budget", "Partner budgets and consortium totals", ("make", "check-budget")),
-        Check("work-plan", "Work plan and effort consistency", ("make", "check-work-plan")),
+        Check("tests", "Regression tests", ("make", "test")),
+        Check("a-guidance", "Compile Part A with guidance", ("make", "guidance-a"), ("tests",)),
+        Check("b-guidance", "Compile Part B with guidance", ("make", "guidance-b"), ("tests",)),
+        Check("a-clean", "Compile clean Part A", ("make", "submission-a"), ("tests",)),
+        Check("b-clean", "Compile clean Part B", ("make", "submission-b"), ("tests",)),
+        Check("admin", "Administrative fields and character limits", ("make", "check-admin"), ("tests",)),
+        Check("budget", "Partner budgets and consortium totals", ("make", "check-budget"), ("tests",)),
+        Check("work-plan", "Work plan and effort consistency", ("make", "check-work-plan"), ("tests",)),
         Check("a-pdf", "Part A page size and guidance removal",
               (sys.executable, "scripts/count_pdf.py", "build/submission/part-a.pdf",
-               "--check", "--json", "build/part-a-counts.json"), ("a-clean",)),
+               "--check", "--json", "build/part-a-counts.json"), ("tests", "a-clean")),
         Check("b-pdf", "Part B page limit, page size and guidance removal",
               (sys.executable, "scripts/count_pdf.py", "build/submission/part-b.pdf",
-               "--check", "--json", "build/counts.json"), ("b-clean",)),
-        Check("tests", "Regression tests", ("make", "test")),
+               "--check", "--json", "build/counts.json"), ("tests", "b-clean")),
     ]
+
+
+# Each check's JSON report: what it calls its problems, warnings and unfinished items.
+REPORTS = {"admin": "admin-checks.json", "budget": "budget-checks.json", "work-plan": "work-plan-checks.json",
+           "a-pdf": "part-a-counts.json", "b-pdf": "counts.json"}
 
 
 def write_json(path, data):
@@ -67,7 +73,7 @@ def run_checks(root, checks=None):
     if len(set(ids)) != len(ids) or any(not re.fullmatch(r"[a-z0-9-]+", item) for item in ids):
         raise ValueError("Check IDs must be unique lowercase letters, numbers or hyphens")
     # A repeated local run must not display an old validation report as new evidence.
-    for name in ("admin-checks.json", "budget-checks.json", "part-a-counts.json", "counts.json"):
+    for name in REPORTS.values():
         (root / "build" / name).unlink(missing_ok=True)
     data = {"started_at": datetime.now(timezone.utc).isoformat(), "completed": False,
             "checks": [{"id": check.id, "name": check.name, "status": "pending",
@@ -147,9 +153,7 @@ def check_detail(root, result):
         return f"Exit code {result.get('returncode', 'unknown')}"
     if result.get("status") != "passed":
         return "No completed result"
-    reports = {"admin": "admin-checks.json", "budget": "budget-checks.json", "work-plan": "work-plan-checks.json",
-               "a-pdf": "part-a-counts.json", "b-pdf": "counts.json"}
-    report = read_json(root / "build" / reports[result["id"]]) if result.get("id") in reports else {}
+    report = read_json(root / "build" / REPORTS[result["id"]]) if result.get("id") in REPORTS else {}
     if result.get("id") == "admin" and report:
         return (f"{report.get('fields_checked', 0)} fields; "
                 f"{report.get('partners_checked', 0)} partner(s); "
@@ -163,10 +167,51 @@ def check_detail(root, result):
         cap = report.get("page_limit")
         return f"{report['pages']} / {cap} pages" if cap is not None else f"{report['pages']} pages; no page cap"
     if result.get("id") == "tests":
-        matches = re.findall(r"Ran (\d+) tests? in", read_log(root, result))
+        log = read_log(root, result)
+        matches = re.findall(r"Ran (\d+) tests? in", log)
         if matches:
-            return matches[-1] + " tests"
+            skipped = re.findall(r"skipped=(\d+)", log)
+            return matches[-1] + " tests" + (f"; {skipped[-1]} skipped" if skipped else "")
     return "Completed"
+
+
+def findings(root, checks, limit=300):
+    """Markdown for every problem, warning and unfinished item the checks reported."""
+    problems, warnings, unfinished = [], [], []
+    for item in checks:
+        name = md(item.get("name", item.get("id", "Unknown check")))
+        status = item.get("status")
+        if status != "passed":
+            problems.append(f"- **{name}:** {md(check_detail(root, item))}")
+        if status not in ("passed", "failed"):
+            continue
+        report = read_json(root / "build" / REPORTS[item["id"]]) if item.get("id") in REPORTS else {}
+        for key in ("errors", "check_failures"):
+            problems += [f"- **{name}:** {md(text)}" for text in report.get(key, []) if isinstance(text, str)]
+        for key in ("warnings", "notices"):
+            warnings += [f"- **{name}:** {md(text)}" for text in report.get(key, []) if isinstance(text, str)]
+        if item.get("id") == "tests":
+            for test, case, reason in re.findall(r"^(\w+) \(([\w.]+)\) \.\.\. skipped '(.*)'$",
+                                                 read_log(root, item), re.M):
+                warnings.append(f"- **{name}:** {md(case + '.' + test)} skipped: {md(reason)}")
+        items = [text for text in report.get("incomplete", []) if isinstance(text, str)]
+        if items:
+            shown = [f"- {md(text)}" for text in items[:limit]]
+            if len(items) > limit:
+                shown.append(f"- … and {len(items) - limit} more (see the JSON report)")
+            unfinished.append((name, len(items), shown))
+    lines = ["## Findings", "", f"### {'❌' if problems else '✅'} Problems ({len(problems)})", ""]
+    lines += (problems or ["None."]) + ["", f"### {'⚠️' if warnings else '✅'} Warnings ({len(warnings)})", ""]
+    lines += (warnings or ["None."]) + ["", f"### 📝 Unfinished items ({sum(n for _, n, _ in unfinished)})", ""]
+    if unfinished:
+        lines += ["Draft checks allow these; `make strict` requires them.", ""]
+        for name, count, shown in unfinished:
+            lines += ["<details>", f"<summary>{name}: {count}</summary>", "", *shown, "", "</details>", ""]
+    else:
+        lines += ["None.", ""]
+    passed = [md(item.get("name", item.get("id", ""))) for item in checks if item.get("status") == "passed"]
+    lines += [f"### ✅ Passed checks ({len(passed)})", "", *(f"- {name}" for name in passed), ""]
+    return lines
 
 
 def render_summary(root, steps=None, env=None):
@@ -208,6 +253,7 @@ def render_summary(root, steps=None, env=None):
                          f"{labels.get(item.get('status'), '⚠️ Incomplete')} | {duration} | "
                          f"{md(check_detail(root, item))} |")
         lines.extend(["", "Draft checks allow unfinished fields. `make strict` checks administrative completeness.", ""])
+        lines.extend(findings(root, checks))
     stage_names = {"checkout": "Source checkout", "dependencies": "Build dependencies",
                    "version": "UTC version", "checks": "Build and validation checks",
                    "package": "Release packaging (master)", "pdfs": "PDF artifacts",
