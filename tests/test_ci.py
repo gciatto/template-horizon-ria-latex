@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from ci import Check, render_summary, run_checks
+from ci import Check, check_detail, render_summary, run_checks
 
 
 class CITests(unittest.TestCase):
@@ -97,6 +97,13 @@ class CITests(unittest.TestCase):
         self.assertRegex(summary.lower(), r"pass")
         for url in env.values():
             self.assertIn(url, summary)
+
+    def test_work_plan_detail_shows_a_skipped_effort_check(self):
+        report = self.root / "build/work-plan-checks.json"
+        report.parent.mkdir(parents=True)
+        report.write_text(json.dumps({"warnings": ["w"], "incomplete": [], "effort_checked": False}), encoding="utf-8")
+        self.assertEqual(check_detail(self.root, {"id": "work-plan", "status": "passed"}),
+                         "1 warning(s); 0 unfinished items; effort cross-check skipped")
 
     def test_missing_and_corrupt_results_do_not_claim_success(self):
         self.assert_incomplete_summary(render_summary(self.root, env={}))
