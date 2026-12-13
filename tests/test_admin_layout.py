@@ -59,6 +59,7 @@ class AdminLayoutTests(unittest.TestCase):
         (root / 'part-a/partners').mkdir(parents=True)
         (root / 'part-a/partners/partner-1-UNI-admin-form.tex').write_text(PARTNER)
         (root / 'part-a/partners/partner-2-AFF-admin-form.tex').write_text(AFFILIATED)
+        (root / 'ai-use.tex').write_text('AIDECLARATIONPROBE\n')
         (root / 'part-a/partners/participants.tex').write_text(
             r'\input{part-a/partners/partner-1-UNI-admin-form.tex}' + '\n'
             + r'\input{part-a/partners/partner-2-AFF-admin-form.tex}' + '\n')
@@ -66,11 +67,13 @@ class AdminLayoutTests(unittest.TestCase):
         for part, funding in [('B', 'standard'), ('A', 'standard'), ('A', 'lump-sum')]:
             name = f'part-{part}-{funding}'
             options = 'part-a,final' if part == 'A' else 'final'
-            contents = r'\HEPrintPartners\HEPrintBudget' if part == 'A' else r'\HEPrintParticipantList'
+            contents = r'\HEMakeTitle' + (r'\HEPrintPartners\HEPrintBudget' if part == 'A' else r'\HEPrintParticipantList')
             source = (r'\documentclass[a4paper,11pt]{article}' + '\n'
                       + r'\def\HEFunding{' + funding + '}\n'
                       + r'\usepackage[' + options + r']{he-ria26}' + '\n'
                       + r'\usepackage{he-admin26}' + '\n'
+                      + (r'\HEAIUseDeclarationtrue\renewcommand{\HEAIUseDeclarationFile}{ai-use}' + '\n'
+                         if part == 'B' else '')
                       + r'\begin{document}' + '\n' + contents + '\n'
                       + (r'\ADeclaration{10}{LUMPSUMONLYMARKER}{yes}' if part == 'A' else '')
                       + '\n' + r'\end{document}' + '\n')
@@ -99,6 +102,13 @@ class AdminLayoutTests(unittest.TestCase):
         self.assertNotIn('125.00', text)
         self.assertEqual(metadata['document_part'], 'B')
         self.assertEqual(metadata['page_limit'], 40)
+
+    def test_ai_use_declaration_is_a_part_b_title_footnote(self):
+        part_b, _ = self.results[('B', 'standard')]
+        part_a, _ = self.results[('A', 'standard')]
+        self.assertRegex(part_b, r'(?m)PROPOSAL1$')  # footnote mark on the title
+        self.assertRegex(part_b, r'(?m)^1\s*AIDECLARATIONPROBE')  # footnote 1 holds the file
+        self.assertNotIn('AIDECLARATIONPROBE', part_a)
 
     def test_administrative_content_and_enum_values_render_once(self):
         text, metadata = self.results[('A', 'standard')]
