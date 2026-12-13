@@ -16,8 +16,8 @@ concurrency:
 jobs:
   tests:
     # Fast prerequisite: broken scripts fail here, before TeX Live is installed.
-    # The tests use a .venv built from requirements.txt; layout tests that need TeX are
-    # skipped here and run again with TeX in the build job.
+    # The tests use a .venv built from requirements.txt and Poppler; layout tests that
+    # need TeX are skipped here and run again with TeX in the build job.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -25,6 +25,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install test dependencies
+        run: .github/scripts/install-ubuntu-deps.sh --tests
       - name: Run regression tests
         run: make test
 
