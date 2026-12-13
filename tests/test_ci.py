@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from ci import Check, check_detail, render_summary, run_checks
+from ci import Check, check_detail, default_checks, render_summary, run_checks
 
 
 class CITests(unittest.TestCase):
@@ -104,6 +104,41 @@ class CITests(unittest.TestCase):
         report.write_text(json.dumps({"warnings": ["w"], "incomplete": [], "effort_checked": False}), encoding="utf-8")
         self.assertEqual(check_detail(self.root, {"id": "work-plan", "status": "passed"}),
                          "1 warning(s); 0 unfinished items; effort cross-check skipped")
+
+    def test_regression_tests_run_first_and_gate_every_other_check(self):
+        checks = default_checks()
+        self.assertEqual(checks[0].id, "tests")
+        self.assertTrue(all("tests" in check.depends_on for check in checks[1:]))
+
+    def test_findings_list_problems_warnings_unfinished_and_passed_checks(self):
+        build = self.root / "build"
+        build.mkdir()
+        (build / "admin-checks.json").write_text(json.dumps(
+            {"errors": [], "warnings": ["odd value"], "incomplete": ["pic missing", "name missing"]}))
+        (build / "budget-checks.json").write_text(json.dumps({"errors": ["total mismatch"], "notices": ["justify"]}))
+        log = self.root / "build/ci/tests.log"
+        log.parent.mkdir()
+        log.write_text("test_layout (test_layout.LayoutTests) ... skipped 'pdflatex is missing'\nRan 3 tests in 1s\n"
+                       "OK (skipped=1)\n")
+        self.write_results({"completed": True, "checks": [
+            {"id": "tests", "name": "Regression tests", "status": "passed", "log": "build/ci/tests.log"},
+            {"id": "admin", "name": "Admin", "status": "passed"},
+            {"id": "budget", "name": "Budget", "status": "failed", "returncode": 1},
+            {"id": "b-pdf", "name": "Part B PDF", "status": "skipped", "reason": "Requires a successful check: tests"}]})
+        summary = render_summary(self.root, env={})
+        findings = summary[summary.index("## Findings"):]
+        problems, rest = findings.split("Warnings", 1)
+        warnings, rest = rest.split("Unfinished items", 1)
+        self.assertIn("❌ Problems (3)", problems)
+        for text in ("total mismatch", "Exit code 1", "Requires a successful check: tests"):
+            self.assertIn(text, problems)
+        self.assertIn("### ⚠️ Warnings (3)", findings)
+        for text in ("odd value", "justify", r"test\_layout.LayoutTests.test\_layout skipped"):
+            self.assertIn(text, warnings)
+        self.assertIn("(2)", rest.splitlines()[0])
+        self.assertIn("pic missing", rest)
+        self.assertIn("Passed checks (2)", rest)
+        self.assertIn("1 skipped", summary)
 
     def test_missing_and_corrupt_results_do_not_claim_success(self):
         self.assert_incomplete_summary(render_summary(self.root, env={}))

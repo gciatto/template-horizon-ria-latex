@@ -211,15 +211,20 @@ class ToolTests(unittest.TestCase):
             path = project / "build" / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(f"PDF fixture {index}".encode())
-        for name in ("counts", "part-a-counts", "admin-checks", "budget-checks"):
+        for name in ("counts", "part-a-counts", "admin-checks", "budget-checks", "work-plan-checks"):
             (project / "build" / f"{name}.json").write_text("{}")
+        (project / "build/ci").mkdir()
+        (project / "build/ci/summary.md").write_text("# CI summary\n")
         result = self.run_tool("package.py", "--root", project, "--version", version, "--require-pdfs")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         for name, relative in pdfs.items():
             self.assertEqual((project / "dist" / f"he-ria26-{version}-{name}.pdf").read_bytes(),
                              (project / "build" / relative).read_bytes())
-        for name in ("part-b-checks", "part-a-checks", "admin-checks", "budget-checks"):
+        for name in ("part-b-checks", "part-a-checks", "admin-checks", "budget-checks", "work-plan-checks"):
             self.assertTrue((project / "dist" / f"he-ria26-{version}-{name}.json").is_file())
+        notes = project / "dist" / f"he-ria26-{version}-checks.md"
+        self.assertEqual(notes.read_text(), "# CI summary\n")  # also the release notes
+        self.assertIn(notes.name, (project / "dist" / f"he-ria26-{version}-SHA256SUMS.txt").read_text())
         (project / "build/guidance/part-a-guidance.pdf").unlink()
         self.assertEqual(self.run_tool("package.py", "--root", project, "--version", version,
                                        "--require-pdfs").returncode, 2)

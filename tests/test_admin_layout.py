@@ -75,6 +75,8 @@ class AdminLayoutTests(unittest.TestCase):
     def test_shared_participant_list_excludes_administrative_details(self):
         text, metadata = self.results[('B', 'standard')]
         self.assertEqual(text.count('UNIQUEPARTNERNAME'), 1)
+        self.assertRegex(text, r'Short name')
+        self.assertRegex(text, r'(?m)^UNI$')  # the short name has its own column
         self.assertNotIn('PRIVATECONTACTMARKER', text)
         self.assertNotIn('125.00', text)
         self.assertEqual(metadata['document_part'], 'B')

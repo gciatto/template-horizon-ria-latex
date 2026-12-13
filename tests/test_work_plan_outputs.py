@@ -107,6 +107,35 @@ class FigureTests(unittest.TestCase):
         self.assertIn('minimum width', band)
         self.assertNotIn('(WP3)', drawing)
 
+    def test_each_leader_has_one_colour_in_every_figure(self):
+        plan = work_plan.read(Project(self, plan=PLAN + r'\HEPartnerLocation{PARTNER-4}{48.1, 11.6}').root)
+        colour = figures.colour_name(plan, 'PARTNER-4')
+        hex_value = figures.palette(plan)['PARTNER-4']
+        definition = rf'\definecolor{{{colour}}}{{HTML}}{{{hex_value[1:].upper()}}}'
+        for drawing in (figures.gantt_wps(plan), figures.gantt_tasks(plan), figures.pert(plan)):
+            self.assertIn(definition, drawing)
+        self.assertIn(f'fill={colour}', figures.gantt_tasks(plan))   # T2.1 is led by PARTNER-4
+        self.assertIn(f'fill={figures.colour_name(plan, "DUO")}', figures.pert(plan))  # WP2 is led by DUO
+        self.assertEqual(figures.map_data(plan)[0]['colour'], hex_value)
+        self.assertIn(r'DUO (PARTNER-4, PARTNER-5)', figures.pert(plan))  # legends name group members
+        self.assertNotEqual(figures.colour_name(plan, 'PARTNER-4'), figures.colour_name(plan, 'PARTNER-5'))
+
+    def test_names_go_inside_long_bars_and_beside_short_ones(self):
+        plan = work_plan.read(Project(self).root)
+        plan['project']['duration'] = 36
+        task = plan['work_packages'][0]['tasks'][0]
+        task['months'] = [[1, 30]]
+        inside = next(line for line in figures.gantt_tasks(plan).splitlines() if '{T1.1 One}' in line)
+        self.assertNotIn('fill=white', inside)
+        task['title'] = 'A deliberately long task title that cannot fit'
+        task['months'] = [[1, 3]]
+        beside = next(line for line in figures.gantt_tasks(plan).splitlines() if 'deliberately long' in line)
+        self.assertIn('anchor=west', beside)
+        self.assertIn('fill=white', beside)
+        task['months'] = [[33, 36]]
+        beside = next(line for line in figures.gantt_tasks(plan).splitlines() if 'deliberately long' in line)
+        self.assertIn('anchor=east', beside)
+
     def test_generate_writes_the_tikz_and_explains_a_missing_map(self):
         project = Project(self)
         notes = figures.generate(project.root, project.root / 'out')
