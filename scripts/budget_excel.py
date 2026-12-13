@@ -276,6 +276,10 @@ def generate(root, workbook, directory, funding='standard'):
             if value and key in MONEY:
                 value = format(Decimal(value), '.2f')
             fields.append(r'\HEExcelBudgetField{' + row['number'] + '}{' + key + '}{' + value + '}')
+    for wp in data['work_packages']:
+        value = total([row['effort'][wp] for row in data['rows']])
+        # Table 3.1a reads work-package totals; blank until every partner has entered them.
+        fields.append(r'\HEExcelBudgetField{WP}{' + wp + '}{' + ('' if value is None else display(value)) + '}')
     (directory / 'fields.tex').write_text('\n'.join(fields) + '\n', encoding='utf-8')
     budget = ['% Generated from Excel; do not edit.']
     groups = [(('personnel_eur', 'Personnel'), ('subcontracting_eur', 'Subcontracting'),

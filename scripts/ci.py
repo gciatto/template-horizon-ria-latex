@@ -33,6 +33,7 @@ def default_checks():
         Check("b-clean", "Compile clean Part B", ("make", "submission-b")),
         Check("admin", "Administrative fields and character limits", ("make", "check-admin")),
         Check("budget", "Partner budgets and consortium totals", ("make", "check-budget")),
+        Check("work-plan", "Work plan and effort consistency", ("make", "check-work-plan")),
         Check("a-pdf", "Part A page size and guidance removal",
               (sys.executable, "scripts/count_pdf.py", "build/submission/part-a.pdf",
                "--check", "--json", "build/part-a-counts.json"), ("a-clean",)),

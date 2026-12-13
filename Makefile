@@ -16,7 +16,7 @@ export FUNDING PAGE_LIMIT VERSION BUDGET_XLSX
 
 .PHONY: all guidance submission guidance-a guidance-b submission-a submission-b \
         a part-a b part-b counts pages chars check check-admin check-budget \
-        strict test ci dist clean distclean help budget-tables budget-sync
+        check-work-plan strict test ci dist clean distclean help budget-tables budget-sync
 
 all: guidance submission
 
@@ -61,13 +61,16 @@ check-admin: $(VENV)
 check-budget: $(VENV)
 	$(PYTHON) scripts/check_budget.py --json build/budget-checks.json
 
+check-work-plan: $(VENV)
+	$(PYTHON) scripts/check_work_plan.py --json build/work-plan-checks.json --yaml build/work-plan.yaml
+
 budget-tables: $(VENV)
 	$(PYTHON) scripts/budget_excel.py "$(BUDGET_XLSX)" --output build/excel-budget
 
 budget-sync: $(VENV)
 	$(PYTHON) scripts/budget_workbook.py "$(BUDGET_XLSX)"
 
-check: $(VENV) check-admin check-budget submission
+check: $(VENV) check-admin check-budget check-work-plan submission
 	$(PYTHON) scripts/count_pdf.py build/submission/part-a.pdf --check --json build/part-a-counts.json
 	$(PYTHON) scripts/count_pdf.py build/submission/part-b.pdf --check --json build/counts.json
 
@@ -75,6 +78,7 @@ check: $(VENV) check-admin check-budget submission
 strict: check
 	$(PYTHON) scripts/check_admin.py --strict --json build/admin-strict-checks.json
 	$(PYTHON) scripts/check_budget.py --strict --json build/budget-strict-checks.json
+	$(PYTHON) scripts/check_work_plan.py --strict --json build/work-plan-strict-checks.json
 
 test: $(VENV)
 	$(PYTHON) -m unittest discover -s tests -v
@@ -100,6 +104,7 @@ help:
 	@echo "make check           Check fields, budgets, A4 pages and the Part B cap"
 	@echo "make check-admin     Check Part A field types, lengths and partner records"
 	@echo "make check-budget    Check partner budgets and consortium totals"
+	@echo "make check-work-plan Check the work plan and its effort; write build/work-plan.yaml"
 	@echo "make BUDGET_XLSX=budget.xlsx  Read Excel budgets and staff effort for both parts"
 	@echo "make budget-tables BUDGET_XLSX=budget.xlsx  Export standalone LaTeX tables"
 	@echo "make budget-sync     Copy work packages and leaders from the work plan into Excel"
