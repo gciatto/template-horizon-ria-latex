@@ -2,13 +2,12 @@
 """Draw the work plan: Gantt charts and a PERT chart as TikZ, and a partner map.
 
 The TikZ files need no extra TeX package and use the document fonts. The map
-needs matplotlib and cartopy (requirements-figures.txt); without them it is
+needs matplotlib and cartopy (requirements.txt); without them it is
 skipped and Part B shows a visible placeholder instead.
 """
 from __future__ import annotations
 
 import argparse
-import colorsys
 import hashlib
 import json
 import math
@@ -21,24 +20,50 @@ from budget_excel import tex
 import work_plan
 
 WIDTH = 180.0      # mm, the Part B line width
-CHUNK = 215.0      # mm of task rows per picture; longer task charts continue in another picture
-BAR = 3.2          # mm
+CHUNK = 215.0      # mm of rows per picture; longer task charts continue in another picture
+BAR = 4.6          # mm, room for a \small name inside the bar
 SLOT = 3.6         # mm for a row of deliverable labels above or below a bar
+CHAR = 1.75        # mm, average width of a \small character, to estimate whether a name fits
+# One colour per participant (Part A order), then per declared group: the same in every figure.
+# ponytail: 20 colours, then they repeat; more needs a generated palette.
+PALETTE = ('#8dd3c7', '#ffffb3', '#bebada', '#fb8072', '#80b1d3', '#fdb462', '#b3de69', '#fccde5',
+           '#bc80bd', '#e5c494', '#ffed6f', '#a6cee3', '#fb9a99', '#cab2d6', '#ccebc5', '#66c2a5',
+           '#fc8d62', '#8da0cb', '#e78ac3', '#a6d854')
+NOBODY = '#d9d9d9'  # no leader given
 
 
-def colours(plan):
-    """One hue per work package, shared by every chart."""
-    count = max(1, len(plan['work_packages']))
-    lines = []
-    for index, wp in enumerate(plan['work_packages']):
-        r, g, b = colorsys.hsv_to_rgb(index / count, 0.45, 0.92)
-        lines.append(rf'\definecolor{{he{wp["id"]}}}{{rgb}}{{{r:.3f},{g:.3f},{b:.3f}}}')
+def palette(plan):
+    """Leader name -> hex colour, for participants and groups."""
+    names = [p['acronym'] for p in plan['participants']] + list(plan['groups'])
+    return {name: PALETTE[index % len(PALETTE)] for index, name in enumerate(names)}
+
+
+def colour_name(plan, leader):
+    names = list(palette(plan))
+    return f'helead{names.index(leader) + 1}' if leader in names else 'heleadnone'
+
+
+def colour_definitions(plan):
+    lines = [rf'\definecolor{{heleadnone}}{{HTML}}{{{NOBODY[1:].upper()}}}']
+    for index, (name, value) in enumerate(palette(plan).items(), 1):
+        lines.append(rf'\definecolor{{helead{index}}}{{HTML}}{{{value[1:].upper()}}}')
     return lines
 
 
-def lines_of(text, width, mm_per_char=1.95):
-    """Estimated wrapped lines of \\small text in a box `width` mm wide."""
-    return max(1, math.ceil(len(text) * mm_per_char / width))
+def legend(plan, leaders, extra=''):
+    """A line naming the colour of each leader, in participant order."""
+    def swatch(colour):
+        return rf'{{\setlength{{\fboxsep}}{{0pt}}\fcolorbox{{black!60}}{{{colour}}}{{\rule{{0pt}}{{1.6ex}}\rule{{2.2ex}}{{0pt}}}}}}'
+    entries = []
+    for name in palette(plan):
+        if name in leaders:
+            members = plan['groups'].get(name)
+            label = tex(name) + (f' ({", ".join(tex(m) for m in members)})' if members else '')
+            entries.append(rf'\mbox{{{swatch(colour_name(plan, name))}~{label}}}')
+    if any(leader not in palette(plan) for leader in leaders):
+        entries.append(rf'\mbox{{{swatch("heleadnone")}~no~leader}}')
+    return (r'\par\noindent{\footnotesize\textbf{Leaders:} ' + r'\quad '.join(entries) +
+            (r'\par\noindent ' + extra if extra else '') + '}')
 
 
 def duration_of(plan):
@@ -51,21 +76,18 @@ def name(value, fallback):
 
 
 class Gantt:
-    def __init__(self, plan, label_width):
+    def __init__(self, plan):
         self.plan = plan
         self.duration = duration_of(plan)
-        self.label = label_width
-        self.x0 = label_width + 2
-        self.chart = WIDTH - self.x0
 
     def x(self, month):
-        return self.x0 + self.chart * month / self.duration
+        return WIDTH * month / self.duration
 
     def header(self, bottom):
-        """(grid drawn under the bars, axis and milestones drawn over them) from y=0 to `bottom`."""
+        """(grid and milestones under the bars, axis and labels over them) from y=0 to `bottom`."""
         step = 3 if self.duration <= 48 else 6
         grid, out = [], []
-        out.append(rf'\draw[black!60] ({self.x0:.2f},0) -- ({WIDTH:.2f},0);')
+        out.append(rf'\draw[black!60] (0,0) -- ({WIDTH:.2f},0);')
         for month in range(1, self.duration + 1):
             x = self.x(month)
             if month % 12 == 0 and month != self.duration:
@@ -74,8 +96,8 @@ class Gantt:
                 grid.append(rf'\draw[black!12] ({x:.2f},0) -- ({x:.2f},{bottom:.2f});')
             if month % step == 0 or month == 1:
                 text = rf'\textbf{{M{month}}}' if month % 12 == 0 else f'M{month}'
-                out.append(rf'\node[anchor=south,inner sep=1pt,font=\footnotesize] at ({x - self.chart / self.duration / 2:.2f},0) {{{text}}};')
-        out.append(rf'\draw[black!60] ({self.x0:.2f},0) rectangle ({WIDTH:.2f},{bottom:.2f});')
+                out.append(rf'\node[anchor=south,inner sep=1pt,font=\footnotesize] at ({x - WIDTH / self.duration / 2:.2f},0) {{{text}}};')
+        out.append(rf'\draw[black!60] (0,0) rectangle ({WIDTH:.2f},{bottom:.2f});')
         due = {}
         for milestone in self.plan['milestones']:
             if milestone['month']:
@@ -86,7 +108,7 @@ class Gantt:
             x = self.x(month)
             level = 1 - level if x - previous < 12 else 0
             previous = x
-            out.append(rf'\draw[red!75!black,dashed,thick] ({x:.2f},0) -- ({x:.2f},{bottom:.2f});')
+            grid.append(rf'\draw[red!75!black,dashed,thick] ({x:.2f},0) -- ({x:.2f},{bottom:.2f});')
             out.append(rf'\node[anchor=south,inner sep=1pt,font=\footnotesize\bfseries,text=red!75!black] '
                        rf'at ({x:.2f},{4.2 + 3.4 * level:.2f}) {{{", ".join(due[month])}}};')
         return grid, out
@@ -100,7 +122,7 @@ class Gantt:
             x = self.x(month)
             width = len(label.replace('$', '')) * 1.6 + 1
             # Near the chart edges a label extends inwards from its marker.
-            left = min(max(x - width / 2, self.x0), WIDTH - width)
+            left = min(max(x - width / 2, 0), WIDTH - width)
             align = ' west' if left > x - width / 2 else ' east' if left < x - width / 2 else ''
             side = 'above' if left > ends['above'] else 'below' if left > ends['below'] else 'above'
             ends[side] = left + width
@@ -109,13 +131,31 @@ class Gantt:
         row['above'] = any(p[2] == 'above' for p in placed)
         row['below'] = any(p[2] == 'below' for p in placed)
 
+    def label(self, row, bar):
+        """The name inside the widest bar segment, else beside the bar where it fits."""
+        width = len(row['plain']) * CHAR + 2
+        font = r'\small\bfseries' if row.get('bold') else r'\small'
+        segments = [(self.x(a - 1), self.x(b)) for a, b in row['segments']]
+        if not segments:
+            return rf'\node[anchor=west,inner sep=1pt,font={font}] at (1,{bar:.2f}) {{{row["name"]}}};'
+        left, right = max(segments, key=lambda s: s[1] - s[0])
+        outside = r',fill=white,fill opacity=0.8,text opacity=1'
+        if right - left >= width:
+            return rf'\node[anchor=west,inner sep=1pt,font={font}] at ({left + 0.5:.2f},{bar:.2f}) {{{row["name"]}}};'
+        end, start = max(s[1] for s in segments), min(s[0] for s in segments)
+        if end + width <= WIDTH:
+            return rf'\node[anchor=west,inner sep=1pt,font={font}{outside}] at ({end + 0.5:.2f},{bar:.2f}) {{{row["name"]}}};'
+        if start - width >= 0:
+            return rf'\node[anchor=east,inner sep=1pt,font={font}{outside}] at ({start - 0.5:.2f},{bar:.2f}) {{{row["name"]}}};'
+        # ponytail: a name longer than every free stretch overflows its bar; shorten the title.
+        return rf'\node[anchor=west,inner sep=1pt,font={font}] at ({left + 0.5:.2f},{bar:.2f}) {{{row["name"]}}};'
+
     def draw(self, rows):
-        """One tikzpicture per chunk of rows; rows carry label, segments, colour, events."""
+        """One tikzpicture per chunk of rows; rows carry name, segments, leader and events."""
         pictures, chunk, used = [], [], 0.0
         for row in rows:
             self.events(row, row.get('events', {}))
-            text_height = lines_of(row['plain'], self.label) * 4.1 + 1.4
-            row['height'] = max(text_height, BAR + 1.6 + SLOT * (row['above'] + row['below']))
+            row['height'] = BAR + 1.6 + SLOT * (row['above'] + row['below'])
             if chunk and used + row['height'] > CHUNK and row.get('starts_group'):
                 pictures.append(chunk)
                 chunk, used = [], 0.0
@@ -123,34 +163,37 @@ class Gantt:
             used += row['height']
         if chunk:
             pictures.append(chunk)
-        output = ['% Generated by scripts/work_plan_figures.py from part-b/work-plan/; do not edit.']
+        output = ['% Generated by scripts/work_plan_figures.py from part-b/work-plan/; do not edit.',
+                  *colour_definitions(self.plan)]
         for chunk in pictures:
-            out = [r'\begin{tikzpicture}[x=1mm,y=1mm]', *colours(self.plan)]
             y = 0.0
             body = []
             for row in chunk:
                 top = y
                 y -= row['height']
-                bar = top - SLOT * row['above'] - (row['height'] - SLOT * (row['above'] + row['below']) - BAR) / 2 - BAR / 2
-                if row.get('starts_group'):
-                    body.append(rf'\draw[black!30] ({0:.2f},{top:.2f}) -- ({WIDTH:.2f},{top:.2f});')
-                body.append(rf'\node[anchor=west,text width={self.label - 1:.1f}mm,align=left,inner sep=0pt,'
-                            rf'font=\small] at (0,{(top + y) / 2:.2f}) {{{row["label"]}}};')
+                bar = top - 0.8 - SLOT * row['above'] - BAR / 2
+                if row.get('starts_group') and top < 0:
+                    body.append(rf'\draw[black!40] (0,{top:.2f}) -- ({WIDTH:.2f},{top:.2f});')
+                fill = colour_name(self.plan, row['leader'])
                 for start, end in row['segments']:
-                    body.append(rf'\filldraw[fill={row["fill"]},draw={row["colour"]}!70!black] '
-                                rf'({self.x(start - 1):.2f},{bar - BAR / 2 * row["thickness"]:.2f}) rectangle '
-                                rf'({self.x(end):.2f},{bar + BAR / 2 * row["thickness"]:.2f});')
+                    body.append(rf'\filldraw[fill={fill},draw=black!{70 if row.get("bold") else 45},'
+                                rf'line width={0.6 if row.get("bold") else 0.3}pt] '
+                                rf'({self.x(start - 1):.2f},{bar - BAR / 2:.2f}) rectangle '
+                                rf'({self.x(end):.2f},{bar + BAR / 2:.2f});')
+                body.append(self.label(row, bar))
                 for x, label, side, update, align in row['placed']:
-                    fill = 'white' if update else 'black'
-                    body.append(rf'\filldraw[fill={fill},draw=black] ({x:.2f},{bar:.2f}) circle (0.8);')
-                    offset, anchor = ((BAR / 2 + 0.4, 'south') if side == 'above' else (-BAR / 2 - 0.4, 'north'))
+                    edge, anchor, offset = ((bar + BAR / 2, 'south', 0.9) if side == 'above'
+                                            else (bar - BAR / 2, 'north', -0.9))
+                    body.append(rf'\filldraw[fill={"white" if update else "black"},draw=black] '
+                                rf'({x:.2f},{edge:.2f}) circle (0.75);')
                     body.append(rf'\node[anchor={anchor}{align},inner sep=0.5pt,font=\footnotesize] '
-                                rf'at ({x:.2f},{bar + offset:.2f}) {{{label}}};')
+                                rf'at ({x:.2f},{edge + offset:.2f}) {{{label}}};')
             grid, overlay = self.header(y)
-            out += grid + body + overlay + [r'\end{tikzpicture}']
-            output.append('\\par\\noindent\n' + '\n'.join(out))
-        output.append(r"\par\noindent{\footnotesize Deliverables: $\bullet$ first version, $\circ$ revision "
-                      r"(D1.1$'$, D1.1$''$, \ldots); dashed lines: milestones.}")
+            output.append('\\par\\noindent\n' + '\n'.join([r'\begin{tikzpicture}[x=1mm,y=1mm]', *grid, *body,
+                                                            *overlay, r'\end{tikzpicture}']))
+        output.append(legend(self.plan, {row['leader'] for row in rows},
+                             r"Deliverables: $\bullet$ first version, $\circ$ revision (D1.1$'$, D1.1$''$, \ldots); "
+                             r"dashed lines: milestones."))
         return '\n'.join(output) + '\n'
 
 
@@ -165,34 +208,26 @@ def deliverable_events(items):
     return events
 
 
+def wp_row(wp, **extra):
+    return {'name': rf'{wp["id"]} {name(wp["title"], "title")}', 'plain': f'{wp["id"]} {wp["title"] or "[title]"}',
+            'segments': [[wp['start'], wp['end']]] if wp['start'] else [], 'leader': wp['lead'], **extra}
+
+
 def gantt_wps(plan):
-    chart = Gantt(plan, 50)
-    rows = []
-    for wp in plan['work_packages']:
-        plain = f'{wp["id"]} {wp["title"] or "[title]"} ({wp["lead"] or "[lead]"})'
-        segments = [[wp['start'], wp['end']]] if wp['start'] else []
-        rows.append({'label': rf'\textbf{{{wp["id"]}}} {name(wp["title"], "title")} '
-                              rf'\textit{{({name(wp["lead"], "lead")})}}',
-                     'plain': plain, 'segments': segments, 'colour': f'he{wp["id"]}', 'fill': f'he{wp["id"]}',
-                     'thickness': 1, 'events': deliverable_events(wp['deliverables'])})
-    return chart.draw(rows)
+    rows = [wp_row(wp, bold=True, events=deliverable_events(wp['deliverables'])) for wp in plan['work_packages']]
+    return Gantt(plan).draw(rows)
 
 
 def gantt_tasks(plan):
-    chart = Gantt(plan, 60)
     rows = []
     for wp in plan['work_packages']:
-        colour = f'he{wp["id"]}'
-        header = {'label': rf'\textbf{{{wp["id"]} {name(wp["title"], "title")}}}',
-                  'plain': f'{wp["id"]} {wp["title"] or "[title]"}', 'colour': colour, 'fill': f'{colour}!35',
-                  'segments': [[wp['start'], wp['end']]] if wp['start'] else [], 'thickness': 0.6,
-                  'events': {}, 'starts_group': True}
+        header = wp_row(wp, bold=True, events={}, starts_group=True)
         rows.append(header)
         task_rows = {}
         for task in wp['tasks']:
-            task_rows[task['id']] = {'label': rf'{task["id"]} {name(task["title"], "title")}',
-                                     'plain': f'{task["id"]} {task["title"] or "[title]"}', 'colour': colour,
-                                     'fill': colour, 'segments': task['months'], 'thickness': 1, 'events': {}}
+            task_rows[task['id']] = {'name': rf'{task["id"]} {name(task["title"], "title")}',
+                                     'plain': f'{task["id"]} {task["title"] or "[title]"}',
+                                     'segments': task['months'], 'leader': task['lead'], 'events': {}}
             rows.append(task_rows[task['id']])
         # A deliverable sits on the producing task active in its month (the latest one), else the header.
         for month, labels in deliverable_events(wp['deliverables']).items():
@@ -204,7 +239,7 @@ def gantt_tasks(plan):
                 target = (active or producers)[-1:] if (active or producers) else []
                 row = task_rows[target[0]['id']] if target else header
                 row['events'].setdefault(month, []).append((label, update))
-    return chart.draw(rows)
+    return Gantt(plan).draw(rows)
 
 
 def layers(nodes, edges):
@@ -242,10 +277,11 @@ def pert(plan):
         for k, n in enumerate(column):
             position[n] = (node / 2 + i * (node + gap), -(k - (len(column) - 1) / 2) * 19.0)
     titles = {wp['id']: wp['title'] for wp in wps}
+    fill = {wp['id']: colour_name(plan, wp['lead']) for wp in wps}
     out = ['% Generated by scripts/work_plan_figures.py from part-b/work-plan/; do not edit.',
-           r'\par\noindent', r'\begin{tikzpicture}[x=1mm,y=1mm,>=stealth]', *colours(plan)]
+           *colour_definitions(plan), r'\par\noindent', r'\begin{tikzpicture}[x=1mm,y=1mm,>=stealth]']
     for n, (x, y) in position.items():
-        out.append(rf'\node[draw={"he" + n}!70!black,fill={"he" + n}!35,rounded corners=2pt,align=center,'
+        out.append(rf'\node[draw=black!60,fill={fill[n]},rounded corners=2pt,align=center,'
                    rf'text width={node - 3:.1f}mm,minimum height=12mm,inner sep=1.5pt,font=\small] ({n}) at ({x:.2f},{y:.2f}) '
                    rf'{{\textbf{{{n}}}\\ {name(titles[n], "title")}}};')
     arc, side = 0.0, 1
@@ -265,10 +301,11 @@ def pert(plan):
         edge = (max(ys) if sign > 0 else min(ys)) + sign * (6 + arc + 5)
         for k, wp in enumerate(band if sign < 0 else reversed(band)):
             y = edge + sign * k * 11
-            out.append(rf'\node[draw=he{wp["id"]}!70!black,fill=he{wp["id"]}!35,rounded corners=2pt,'
+            out.append(rf'\node[draw=black!60,fill={fill[wp["id"]]},rounded corners=2pt,'
                        rf'minimum width={WIDTH - 1:.1f}mm,minimum height=8mm,inner sep=1.5pt,font=\small] '
                        rf'at ({WIDTH / 2:.2f},{y:.2f}) {{\textbf{{{wp["id"]}}} {name(wp["title"], "title")}}};')
     out.append(r'\end{tikzpicture}')
+    out.append(legend(plan, {wp['lead'] for wp in wps}))
     return '\n'.join(out) + '\n'
 
 
@@ -279,14 +316,15 @@ def map_data(plan):
         if partner['location']:
             key = tuple(round(v, 4) for v in partner['location'])
             places.setdefault(key, []).append(partner)
+    colours = palette(plan)
     return [{'location': list(key), 'town': next((p['town'] for p in group if p['town']), ''),
              'label': ' + '.join(f'{p["number"]}/{p["acronym"]}' for p in group),
-             'kinds': sorted({p['kind'] for p in group}), 'coordinator': any(p['role'] == 'coordinator' for p in group)}
+             'acronyms': [p['acronym'] for p in group], 'colour': colours[group[0]['acronym']],
+             'kind': group[0]['kind']}
             for key, group in sorted(places.items())]
 
 
-KIND_COLOURS = {'Higher education': '#4363d8', 'Research': '#3cb44b', 'SME': '#911eb4',
-                'Public body': '#f58231', 'Other': '#808080'}
+KIND_MARKERS = {'Higher education': 'o', 'Research': 's', 'SME': 'D', 'Public body': '^', 'Other': 'h'}
 
 
 def partner_map(plan, output):
@@ -306,7 +344,7 @@ def partner_map(plan, output):
         import cartopy.crs as ccrs
         import cartopy.feature as cfeature
     except ImportError:
-        return 'matplotlib and cartopy are not installed (requirements-figures.txt)'
+        return 'matplotlib and cartopy are not installed (requirements.txt)'
     lats = [p['location'][0] for p in places]
     lons = [p['location'][1] for p in places]
     centre = ((max(lats) + min(lats)) / 2, (max(lons) + min(lons)) / 2)
@@ -333,10 +371,8 @@ def partner_map(plan, output):
         markers = []
         for place in places:
             lat, lon = place['location']
-            colour = KIND_COLOURS.get(place['kinds'][0], '#808080') if len(place['kinds']) == 1 else '#555555'
-            marker = axes.plot(lon, lat, '*' if place['coordinator'] else 'o', color=colour,
-                               markersize=11 if place['coordinator'] else 8, markeredgecolor='white',
-                               markeredgewidth=0.7, transform=data, zorder=5)[0]
+            marker = axes.plot(lon, lat, KIND_MARKERS[place['kind']], color=place['colour'], markersize=9,
+                               markeredgecolor='#333333', markeredgewidth=0.7, transform=data, zorder=5)[0]
             markers.append(marker)
         # Markers, then placed labels; a label's offset already clears its own marker.
         taken = [m.get_window_extent(renderer) for m in markers]
@@ -360,11 +396,14 @@ def partner_map(plan, output):
                                       textcoords='offset points', zorder=6, fontweight='bold')
                 box = label.get_window_extent(renderer)
             taken.append(box)
-        kinds = sorted({k for p in places for k in p['kinds']}, key=list(KIND_COLOURS).index)
-        handles = [patches.Patch(facecolor=KIND_COLOURS[k], label=k) for k in kinds]
-        handles.append(plt.Line2D([], [], marker='*', linestyle='', color='#333333', markersize=9, label='Coordinator'))
-        axes.legend(handles=handles, loc='upper center', bbox_to_anchor=(0.5, -0.01), ncol=len(handles),
-                    frameon=False, handlelength=1.2)
+        handles = [patches.Patch(facecolor=place['colour'], edgecolor='#333333', linewidth=0.5, label=acronym)
+                   for place in sorted(places, key=lambda p: p['label']) for acronym in place['acronyms']]
+        handles.sort(key=lambda h: [p['acronym'] for p in plan['participants']].index(h.get_label()))
+        kinds = sorted({p['kind'] for p in places}, key=list(KIND_MARKERS).index)
+        handles += [plt.Line2D([], [], marker=KIND_MARKERS[k], linestyle='', color='white', markeredgecolor='#333333',
+                               markersize=7, label=k) for k in kinds]
+        axes.legend(handles=handles, loc='upper center', bbox_to_anchor=(0.5, -0.01), ncol=min(6, len(handles)),
+                    frameon=False, handlelength=1.2, columnspacing=1.2)
         output.parent.mkdir(parents=True, exist_ok=True)
         temporary = output.with_name(output.stem + f'.{os.getpid()}.pdf')
         figure.savefig(temporary, bbox_inches='tight', pad_inches=0.02)
