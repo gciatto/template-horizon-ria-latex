@@ -114,6 +114,10 @@
 \newcommand{\HEImplementationBudget}{12 pages}
 \newif\ifHEImpactSummary
 \HEImpactSummarytrue
+% Part B sets \HEAIUseDeclarationtrue to print \HEAIUseDeclarationFile as a
+% footnote on the proposal title.
+\newif\ifHEAIUseDeclaration
+\newcommand{\HEAIUseDeclarationFile}{part-b/ai-use-declaration}
 \newif\ifhe@guidance
 
 \newcommand{\he@resolveprofile}{%
@@ -152,16 +156,20 @@
   \renewcommand{\footrulewidth}{0pt}}
 \pagestyle{horizon}
 
+% Not a minipage: a footnote mark on the title must use the page's footnotes.
 \NewDocumentCommand{\HEMakeTitle}{}{%
-  \noindent\begin{minipage}{\linewidth}
+  \par\begingroup
     \centering\fontsize{20bp}{23bp}\selectfont\bfseries
     \HEDocumentTitle\par
     \vspace{5bp}
     \setlength{\fboxsep}{3bp}\setlength{\fboxrule}{0.4bp}%
-    \fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+    \noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
       \centering\fontsize{14bp}{16.8bp}\selectfont
-      \scshape\HEProjectTitle}}%
-  \end{minipage}\par\vspace{5bp}}
+      \scshape\HEProjectTitle
+      \ifHEAIUseDeclaration{\normalfont\bfseries\footnotemark}\fi}}\par
+  \endgroup
+  \ifHEAIUseDeclaration\footnotetext{\input{\HEAIUseDeclarationFile}}\fi
+  \vspace{5bp}}
 
 % Guidance disappears at token level; hidden citations and labels are not run.
 \NewDocumentEnvironment{heguidance}{+b}{%
