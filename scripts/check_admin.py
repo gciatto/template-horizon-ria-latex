@@ -30,9 +30,20 @@ def valid_pages(value):
     return True
 
 
+def country_codes(root):
+    """Part A country text (case ignored) -> the code Part B prints, from he-countries26.def."""
+    path = root / 'he-countries26.def'
+    text = (path if path.is_file() else ROOT / 'he-countries26.def').read_text(encoding='utf-8')
+    codes = {}
+    for name, code in re.findall(r'^\\HECountryCode\{([^}]*)\}\{([^}]*)\}', text, re.M):
+        codes[name.strip().casefold()] = codes[code.strip().casefold()] = code.strip()
+    return codes
+
+
 def check(root=ROOT, strict=False, funding='standard'):
     root = Path(root).resolve()
     sources = read_project(root)
+    codes = country_codes(root)
     errors, warnings, incomplete, counts = [], [], [], []
     all_fields = [item for source in sources for item in source.fields]
     global_values = {}
@@ -157,6 +168,10 @@ def check(root=ROOT, strict=False, funding='standard'):
         partners.append((source,values,number))
         for key in ('participant.role','organisation.pic','organisation.legal_name','organisation.country'):
             require(values,key,source.path.name)
+        country = values.get('organisation.country',TextValue(''))
+        if not country.missing and country.text.strip().casefold() not in codes:
+            warnings.append(f'{source.path.name}: organisation.country {country.text!r} has no code in '
+                            'he-countries26.def; Part B prints it as written')
         role = values.get('participant.role',TextValue('')).text
         contacts = [r for r in source.records if r.kind == 'main_contact']
         if len(contacts) > 1:

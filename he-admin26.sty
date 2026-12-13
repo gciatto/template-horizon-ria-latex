@@ -173,11 +173,29 @@
     \prop_gput:NVV \g_he_partner_numbers_prop \l_he_admin_name_tl \l_he_admin_number_tl
   }
 }
+% Country codes: name (case ignored) -> EU code; codes map to themselves.
+\prop_new:N \g_he_country_codes_prop
+\cs_generate_variant:Nn \prop_gput:Nnn { Nxn }
+\NewDocumentCommand{\HECountryCode}{m m}{
+  \prop_gput:Nxn \g_he_country_codes_prop {\str_casefold:n {#1}} {#2}
+  \prop_gput:Nxn \g_he_country_codes_prop {\str_casefold:n {#2}} {#2}
+}
+\file_input:n {he-countries26.def}
+\str_new:N \l_he_admin_country_str
+\cs_new_protected:Npn \he_admin_country:n #1 {
+  \tl_set:Nx \l_tmpb_tl {\tl_trim_spaces:n {#1}}
+  \str_set:Nx \l_he_admin_country_str {\exp_args:NV \str_casefold:n \l_tmpb_tl}
+  \str_if_empty:NTF \l_he_admin_country_str {\HEPlaceholder{country}} {
+    \prop_get:NVNTF \g_he_country_codes_prop \l_he_admin_country_str \l_tmpa_tl
+      {\tl_use:N \l_tmpa_tl} {#1}
+  }
+}
 \cs_new_protected:Npn \he_admin_list_row:nnnnn #1#2#3#4#5 {
-  #1\str_if_eq:nnT {#5}{coordinator}{~(Coordinator)} &
+  #1 &
   \tl_if_blank:nTF {#2}{\HEPlaceholder{short~name}}{#2} &
-  \tl_if_blank:nTF {#3}{\HEPlaceholder{organisation~name}}{#3} &
-  \tl_if_blank:nTF {#4}{\HEPlaceholder{country}}{#4}
+  \tl_if_blank:nTF {#3}{\HEPlaceholder{organisation~name}}{#3}
+  \str_if_eq:nnT {#5}{affiliated}{~\textit{(Affiliated~entity)}} &
+  \he_admin_country:n {#4}
   \\ \hline
 }
 \NewDocumentEnvironment{ARecord}{m +b}{
@@ -344,13 +362,13 @@
     \int_set:Nn \l_he_admin_mode_int {3}
     \tl_gclear:N \g_he_admin_rows_tl
     \input{part-a/partners/participants.tex}
-    \begin{longtable}{|L{30mm}|L{32mm}|L{\dimexpr\linewidth-87mm-8\tabcolsep-5\arrayrulewidth\relax}|L{25mm}|}
+    \begin{longtable}{|L{11mm}|L{30mm}|L{\dimexpr\linewidth-55mm-8\tabcolsep-5\arrayrulewidth\relax}|L{14mm}|}
       \hline
-      \textbf{Participant~No.\ *} & \textbf{Short~name} & \textbf{Participant~organisation~name} & \textbf{Country}
+      \textbf{No.\,*} & \textbf{Short~name} & \textbf{Participant~organisation~name} & \textbf{Country}
       \\ \hline
       \endfirsthead
       \hline
-      \textbf{Participant~No.\ *} & \textbf{Short~name} & \textbf{Participant~organisation~name} & \textbf{Country}
+      \textbf{No.\,*} & \textbf{Short~name} & \textbf{Participant~organisation~name} & \textbf{Country}
       \\ \hline
       \endhead
       \tl_use:N \g_he_admin_rows_tl

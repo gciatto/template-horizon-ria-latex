@@ -1,0 +1,78 @@
+% Country codes for the Part B participant list, keyed by the Part A
+% organisation.country text (case is ignored). EU style: ISO 3166 alpha-2,
+% except EL (Greece) and UK (United Kingdom). A code typed in Part A is also
+% accepted. Read by he-admin26.sty and scripts/check_admin.py; add a line for a
+% country that is missing: \HECountryCode{<name as in Part A>}{<code>}
+\HECountryCode{Austria}{AT}
+\HECountryCode{Belgium}{BE}
+\HECountryCode{Bulgaria}{BG}
+\HECountryCode{Croatia}{HR}
+\HECountryCode{Cyprus}{CY}
+\HECountryCode{Czechia}{CZ}
+\HECountryCode{Czech Republic}{CZ}
+\HECountryCode{Denmark}{DK}
+\HECountryCode{Estonia}{EE}
+\HECountryCode{Finland}{FI}
+\HECountryCode{France}{FR}
+\HECountryCode{Germany}{DE}
+\HECountryCode{Greece}{EL}
+\HECountryCode{Hungary}{HU}
+\HECountryCode{Ireland}{IE}
+\HECountryCode{Italy}{IT}
+\HECountryCode{Latvia}{LV}
+\HECountryCode{Lithuania}{LT}
+\HECountryCode{Luxembourg}{LU}
+\HECountryCode{Malta}{MT}
+\HECountryCode{Netherlands}{NL}
+\HECountryCode{The Netherlands}{NL}
+\HECountryCode{Poland}{PL}
+\HECountryCode{Portugal}{PT}
+\HECountryCode{Romania}{RO}
+\HECountryCode{Slovakia}{SK}
+\HECountryCode{Slovenia}{SI}
+\HECountryCode{Spain}{ES}
+\HECountryCode{Sweden}{SE}
+\HECountryCode{Albania}{AL}
+\HECountryCode{Armenia}{AM}
+\HECountryCode{Bosnia and Herzegovina}{BA}
+\HECountryCode{Canada}{CA}
+\HECountryCode{Egypt}{EG}
+\HECountryCode{Faroe Islands}{FO}
+\HECountryCode{Georgia}{GE}
+\HECountryCode{Iceland}{IS}
+\HECountryCode{Israel}{IL}
+\HECountryCode{Japan}{JP}
+\HECountryCode{Kosovo}{XK}
+\HECountryCode{Liechtenstein}{LI}
+\HECountryCode{Moldova}{MD}
+\HECountryCode{Republic of Moldova}{MD}
+\HECountryCode{Montenegro}{ME}
+\HECountryCode{Morocco}{MA}
+\HECountryCode{New Zealand}{NZ}
+\HECountryCode{North Macedonia}{MK}
+\HECountryCode{Norway}{NO}
+\HECountryCode{Serbia}{RS}
+\HECountryCode{Switzerland}{CH}
+\HECountryCode{Tunisia}{TN}
+\HECountryCode{Türkiye}{TR}
+\HECountryCode{Turkiye}{TR}
+\HECountryCode{Turkey}{TR}
+\HECountryCode{Ukraine}{UA}
+\HECountryCode{United Kingdom}{UK}
+\HECountryCode{Republic of Korea}{KR}
+\HECountryCode{Korea}{KR}
+\HECountryCode{South Korea}{KR}
+\HECountryCode{United States}{US}
+\HECountryCode{United States of America}{US}
+\HECountryCode{USA}{US}
+\HECountryCode{Argentina}{AR}
+\HECountryCode{Australia}{AU}
+\HECountryCode{Brazil}{BR}
+\HECountryCode{Chile}{CL}
+\HECountryCode{China}{CN}
+\HECountryCode{India}{IN}
+\HECountryCode{Mexico}{MX}
+\HECountryCode{Singapore}{SG}
+\HECountryCode{South Africa}{ZA}
+\HECountryCode{GR}{EL}
+\HECountryCode{GB}{UK}
