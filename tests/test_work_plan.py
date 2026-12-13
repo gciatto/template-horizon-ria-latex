@@ -9,6 +9,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import work_plan
+from check_work_plan import check
+from budget_excel import read_workbook
+from budget_workbook import apply_work_packages, load, new_workbook, resolve, summary
 
 PLAN = r"""
 \HEPartnerGroup{DUO}{PARTNER-4, PARTNER-5}
@@ -134,6 +137,136 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(yaml.safe_load(work_plan.yaml(data)), json.loads(json.dumps(data)))
         for value in ('yes', 'a: b', '[x]', 'x #y', '12', '', 'Line\nbreak', 'naïve'):
             self.assertEqual(yaml.safe_load(work_plan.yaml({'k': value})), {'k': value})
+
+
+PARTNERS = [(1, 'COORDINATOR')] + [(n, f'PARTNER-{n}') for n in range(2, 11)]
+
+
+class CheckTests(unittest.TestCase):
+    def messages(self, report, kind='errors'):
+        return '\n'.join(report[kind])
+
+    def test_sample_plan_and_budget_agree(self):
+        report = check(ROOT, workbook=ROOT / 'budget.xlsx')
+        self.assertEqual(report['errors'], [])
+        self.assertTrue(report['effort_checked'])
+
+    def test_structure_errors(self):
+        bad = WP_A.replace('participants={PARTNER-2}', 'participants={PARTNER-2, NOBODY}')
+        bad = bad.replace('months={1-6, 10-12}', 'months={1-6, 5-40}').replace('type=R', 'type=REPORT')
+        bad = bad.replace(r'\end{HEWorkPackage}', r'\HEDeliverable{del:late}{title=Late, lead=PARTNER-2, type=R,'
+                          r' dissemination=PU, month=20, tasks={task:a2}, description=x}' + '\n' + r'\end{HEWorkPackage}')
+        b = WP_B.replace('after={task:a2}', 'after={task:b1}')
+        report = check(Project(self, files={'wp-a.tex': bad, 'wp-b.tex': b}).root)
+        errors = self.messages(report)
+        self.assertIn("participant 'NOBODY' is neither", errors)
+        self.assertIn('T1.1 end month 40 is outside months 1-36', errors)
+        self.assertIn('T1.1 periods overlap', errors)
+        self.assertIn("type 'REPORT' is not one of", errors)
+        self.assertIn('dependency cycle T2.1 -> T2.1', errors)
+        warnings = self.messages(report, 'warnings')
+        self.assertIn('D1.2 is due in month 20, outside its producing tasks', warnings)
+        self.assertIn('No data management plan (type DMP) is due by month 6', warnings)
+        self.assertIn('PARTNER-3 takes part in no task', warnings)
+
+    def test_missing_information_fails_only_when_strict(self):
+        root = Project(self).root
+        draft, strict = check(root), check(root, strict=True)
+        self.assertIn('T1.2 description is missing', self.messages(draft, 'incomplete'))
+        self.assertNotIn('T1.2 description is missing', self.messages(draft))
+        self.assertIn('T1.2 description is missing', self.messages(strict))
+
+    def test_tex_only_budget_skips_the_effort_check_visibly(self):
+        report = check(Project(self).root)
+        self.assertFalse(report['effort_checked'])
+        self.assertIn('Effort cross-check skipped', self.messages(report, 'notices'))
+
+
+class EffortTests(unittest.TestCase):
+    """WP1 involves COORDINATOR and PARTNER-2; WP2 involves the DUO group (PARTNER-4, PARTNER-5)."""
+
+    def setUp(self):
+        self.root = Project(self).root
+        self.book = self.root / 'budget.xlsx'
+        new_workbook(PARTNERS, ['WP1', 'WP2'], leaders={'WP1': '1-COORDINATOR', 'WP2': '4-PARTNER-4'}).save(self.book)
+        # Everyone outside the plan has explicit zeros; involved partners have effort.
+        self.effort({acronym: (0, 0) for _, acronym in PARTNERS} |
+                    {'COORDINATOR': (5, 0), 'PARTNER-2': (3, 0), 'PARTNER-4': (0, 2), 'PARTNER-5': (0, 1)})
+
+    def effort(self, values):
+        book = load(self.book)
+        for number, acronym in PARTNERS:
+            if acronym in values:
+                rows = resolve(book[f'{number}-{acronym}'], 'effort')
+                for index, value in enumerate(values[acronym]):
+                    rows[index][1].value = value
+        book.save(self.book)
+
+    def check(self, **options):
+        return check(self.root, workbook=self.book, **options)
+
+    def test_consistent_effort_passes(self):
+        self.assertEqual(self.check()['errors'], [])
+
+    def test_effort_without_participation_fails(self):
+        self.effort({'PARTNER-3': (2, 0)})
+        self.assertIn('PARTNER-3: 2 PM in WP1, but takes part in none of its tasks and does not lead it',
+                      self.messages(self.check()))
+
+    def test_participation_without_effort_fails(self):
+        self.effort({'PARTNER-2': (0, 0)})
+        self.assertIn('PARTNER-2: takes part in WP1 (T1.1, T1.2) but has 0 PM there', self.messages(self.check()))
+
+    def test_blank_effort_is_incomplete_until_strict(self):
+        self.effort({'PARTNER-2': (None, 0)})
+        draft = self.check()
+        self.assertEqual(draft['errors'], [])
+        self.assertIn('PARTNER-2: person-months for WP1 are not entered', self.messages(draft, 'incomplete'))
+        self.assertIn('PARTNER-2: person-months for WP1 are not entered', self.messages(self.check(strict=True)))
+
+    def test_group_members_are_summed(self):
+        self.effort({'PARTNER-4': (0, 0), 'PARTNER-5': (0, 3)})  # one member carries the group's effort
+        self.assertEqual(self.check()['errors'], [])
+        self.effort({'PARTNER-5': (1, 3)})
+        self.assertIn('PARTNER-4+PARTNER-5: 1 PM in WP1', self.messages(self.check()))
+
+    def test_work_packages_and_leaders_must_match_the_plan(self):
+        book = load(self.book)
+        book['EFFORT']['B2'] = '2-PARTNER-2'
+        book.save(self.book)
+        self.assertIn('WP1: the EFFORT sheet names PARTNER-2 as leader, the work plan COORDINATOR; run make budget-sync',
+                      self.messages(self.check()))
+        book = load(self.book)
+        apply_work_packages(book, ['WP1', 'WP2', 'WP3'])
+        summary(book)
+        book.save(self.book)
+        self.assertIn('differ from the work plan (WP1, WP2); run make budget-sync', self.messages(self.check()))
+
+    def messages(self, report, kind='errors'):
+        return '\n'.join(report[kind])
+
+
+class SyncTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Project(self).root
+        self.book = self.root / 'budget.xlsx'
+        new_workbook(PARTNERS).save(self.book)
+
+    def test_sync_writes_work_packages_and_leaders(self):
+        wps, leaders = work_plan.budget_layout(work_plan.read(self.root))
+        book = load(self.book)
+        apply_work_packages(book, wps)
+        summary(book, leaders)
+        book.save(self.book)
+        data = read_workbook(self.book, self.root)
+        self.assertEqual(data['work_packages'], ['WP1', 'WP2'])
+        self.assertEqual(data['leaders'], {'WP1': '1', 'WP2': '4'})
+
+    def test_sync_keeps_person_months_it_cannot_place(self):
+        book = load(self.book)
+        resolve(book['3-PARTNER-3'], 'effort')[5][1].value = 2  # WP6 of the default twelve
+        with self.assertRaisesRegex(ValueError, r'3-PARTNER-3!G13: person-months for WP6'):
+            apply_work_packages(book, ['WP1', 'WP2'])
 
 
 if __name__ == '__main__':
