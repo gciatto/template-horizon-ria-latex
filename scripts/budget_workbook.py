@@ -562,11 +562,10 @@ def summary(book, leaders=None):
     for c, wp in enumerate(wps, 2):
         column = get_column_letter(c)
         put(effort, f'{column}1', wp, bold=True, border='thin', **tnr)
-        text_input(effort, f'{column}2', leaders.get(wp), font='Times New Roman', align='center')
+        # Leaders come from the work plan (make budget-sync), so this row is not a yellow input.
+        put(effort, f'{column}2', leaders.get(wp), border='thin', **tnr)
         put(effort, f'{column}3', f'=SUM({column}4:{column}{max(3 + count, 4)})', bold=True, border='thin', fmt=PM, **tnr)
     if wps:
-        validate(effort, f'B2:{end}2', 'list', formula1=f'$A$4:$A${max(3 + count, 4)}',
-                 prompt='The participant leading this work package')
         book.defined_names['wp_leaders'] = DefinedName('wp_leaders', attr_text=f'EFFORT!$B$1:${end}$2')
     totals = get_column_letter(len(wps) + 2)
     put(effort, f'{totals}1', 'Total partner', bold=True, border='thin', **tnr)
