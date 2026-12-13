@@ -45,7 +45,8 @@ Make/check workflow also needs those command-line tools.
 
 1. Edit the common project values in `metadata.sty`.
 2. Fill `part-a/part-a-consortium.tex`, the files in `part-a/partners/`, `part-a/ethics/`, and `budget.xlsx`.
-3. Write Part B in `part-b/sections/` and `part-b/tables/`, and add sources to `bibliography.bib`.
+3. Write Part B in `part-b/sections/` and `part-b/tables/`, describe the work plan in
+   `part-b/work-plan/`, and add sources to `bibliography.bib`.
 4. Run `make` and `make check`.
 
 ```sh
@@ -55,6 +56,7 @@ make a               # Build only Part A, in both modes
 make b               # Build only Part B, in both modes
 make pages           # Count pages in both clean PDFs
 make chars           # Report text statistics and field-length checks
+make check-work-plan # Check the work plan and its effort; write build/work-plan.yaml
 make strict          # Also require complete administrative data
 make test            # Run regression tests
 make ci              # Run all CI checks with individual logs and a summary
@@ -95,6 +97,7 @@ state separate.
 | `build/budget-checks.json` | Per-partner supplied values, calculated expectations and consortium totals |
 | `build/part-a-counts.json` | Part A page sizes, page count and extracted-text statistics |
 | `build/counts.json` | Part B page sizes, page count, active page cap and extracted-text statistics |
+| `build/work-plan-checks.json`, `build/work-plan.yaml` | Work-plan errors, warnings and gaps; the work plan as data, with budget effort |
 | `build/ci/summary.md`, `build/ci/results.json` | Human-readable CI summary and individual check results, produced by `make ci` |
 
 ## Files to edit
@@ -111,6 +114,7 @@ state separate.
 | `part-a/ethics/security-questions.tex` | Security answers and explanatory fields |
 | `part-a/ethics/security-self-assessment.tex` | Security narrative |
 | `part-a/part-a-other.tex` | Call-specific administrative questions |
+| `part-b/work-plan/` | Work packages, tasks, deliverables and milestones: tables 3.1a–3.1d, budget WPs and effort checks |
 | `part-b/sections/`, `part-b/tables/` | Part B content, impact canvas and implementation tables 3.1a–3.1h |
 | `bibliography.bib` | Bibliographic entries; initially one example |
 
@@ -119,7 +123,7 @@ state separate.
 Documentation and build/configuration files also remain at the repository root.
 The `part-a/part-a-*.tex` assembly files call presentation helpers;
 ordinary data entry does not require
-changing them. The style and automation live in `he-ria26.sty`, `he-admin26.sty`,
+changing them. The style and automation live in `he-ria26.sty`, `he-admin26.sty`, `he-workplan26.sty`,
 `he-ria26.bst`, `scripts/`, `Makefile` and the GitHub workflow. `AGENTS.md`
 provides instructions for agents working in the project. Markdown documentation
 and internal validation schemas are maintainer interfaces; proposal authors
@@ -149,6 +153,16 @@ and use ordinary LaTeX escapes for special characters in prose. Numeric fields
 use literal numbers without formatting macros. A new call-specific narrative
 question can be written directly in `part-a/part-a-other.tex`; adding a new *typed*
 field is a maintainer change that also extends the checker.
+
+### Work plan
+
+Declare each work package, with its tasks and deliverables, in its own file
+under `part-b/work-plan/`, and the milestones in `milestones.tex`. Identifiers
+(WP1, T1.1, D1.1, MS1) follow the order of the manifest `work-plan.tex`, and
+each item's label works with `\ref`. Tables 3.1a–3.1d, the budget's work
+packages and leaders and the effort cross-check derive from these files. The
+sample plan has six work packages over 36 months; replace it. Syntax, inferred
+values and every check are in [docs/work-plan.md](docs/work-plan.md).
 
 ### Partners and budgets
 
@@ -184,10 +198,10 @@ Save and close the workbook before running the partner helper or `budget-sync`.
 
 The supplied `budget.xlsx` follows the usual Horizon budget-collection layout:
 one `N-ACRONYM` sheet per participant, a `TOTAL` sheet (estimated expenditures
-and income), an `EFFORT` sheet (person-months per WP, plus WP leaders) and an
+and income), an `EFFORT` sheet (person-months per WP, plus WP leaders from the work plan) and an
 `INSTRUCTIONS` sheet; hidden `INFO` and `Table 3.1h - Part B` sheets hold the
 reimbursement rates and the table 3.1h hints. It ships with example values for
-ten participants and twelve WPs: a coordinator shaped like a typical university
+ten participants and the six sample WPs: a coordinator shaped like a typical university
 budget and smoothly decreasing partners. Replace them. Sheets are drawn by
 `scripts/budget_workbook.py`, so there is no fixed participant count; add
 participants with the helper above. To start from a blank workbook matching the
@@ -203,7 +217,7 @@ type of action (RIA, IA or CSA); the other sheets copy them. Grey cells
 apply only when the call allows them. Answer `yes` to "Details complete?" only
 after reviewing all sections: unused rows and blank optional categories then
 mean confirmed zero; otherwise the details remain incomplete. WP effort requires
-explicit zeroes. Choose each WP's leader in the yellow row of `EFFORT`. The
+explicit zeroes. WP identifiers and leaders come from the work plan. The
 requested EU contribution defaults to the maximum; overwrite it with a number
 to request less. Excel data validation restricts inputs to the values the
 checker accepts.
@@ -212,7 +226,7 @@ checker accepts.
 make                   # Read budget.xlsx and build both parts in both modes
 make check-budget      # Recompute and validate detailed costs and WP allocations
 make budget-tables     # Export standalone tables under build/excel-budget/
-make budget-sync       # Refresh Excel summary rows/columns after changing WPs
+make budget-sync       # Copy WPs and leaders from the work plan; refresh summaries
 make BUDGET_XLSX=other.xlsx  # Use another workbook
 make BUDGET_XLSX=       # Use TeX-only budgets and the manual effort table
 ```
@@ -223,8 +237,9 @@ is needed for the build. Python reads literal inputs, recalculates with decimal
 arithmetic, and generates files under `build/`. Compilation does not trust
 Excel's saved formula results or rewrite the workbook. Part A receives a
 consortium summary and each participant's budget. Part B table 3.1f receives
-WP effort and totals, with leaders in bold. Keep table 3.1a's work plan
-consistent manually.
+WP effort and totals, with leaders in bold; table 3.1a receives each WP's
+person-month total. `make check-work-plan` checks that partners have effort
+exactly in the WPs they lead or take part in.
 
 These generated tables are measured with the document fonts. A table that fits
 the line width (narrowing column padding to 1 mm and wrapping participant names
@@ -237,11 +252,12 @@ table text below 11 bp, which the form does not allow for ordinary table text,
 so check the call's rules before choosing it.
 
 Input regions are sheet-level defined names, so rows inserted inside a section
-in Excel are read. Keep the same WP identifiers (`WP1`, `WP2`, …) on every
-partner sheet; clear a label to drop a WP, then run `make budget-sync`. Each
-sheet holds twelve WP rows; a new partner inherits the WP identifiers with empty
-allocations. Summary sheets are generated views: edit partner inputs, WP leaders
-and the funding model in `TOTAL!B2`, not summary formulas.
+in Excel are read. WP identifiers come from the work plan: after adding,
+removing or reordering work packages, run `make budget-sync`, which relabels
+every sheet's effort rows and refuses to drop a row that still holds
+person-months. Each sheet holds twelve WP rows; a new partner inherits the WP
+identifiers with empty allocations. Summary sheets are generated views: edit
+partner inputs and the funding model in `TOTAL!B2`, not summary formulas.
 Partner numbers/acronyms must match the TeX manifest. Country and duration should
 agree with the administrative sources and `metadata.sty`.
 

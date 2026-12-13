@@ -194,6 +194,9 @@ Use section 3.1 and tables 3.1a–3.1h for the work plan/resources, and section 
 for consortium capacity. The tables cover work-package summaries/descriptions,
 deliverables, milestones, risks, staff effort, subcontracting and equipment.
 Keep those roles and the actual call's requested columns intact.
+Write work packages, tasks, deliverables and milestones in `part-b/work-plan/`
+(see `docs/work-plan.md`), not in the table files; refer to them with `\ref`
+and resolve every `make check-work-plan` error and warning before handoff.
 
 - Organise work packages around coherent work and results. Define objectives,
   tasks or equivalent activities, leads, contributors, timing, dependencies
