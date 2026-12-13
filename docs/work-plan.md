@@ -1,7 +1,7 @@
 # Work plan
 
 The work plan is written once, in `part-b/work-plan/`, and everything else
-derives from it: Part B tables 3.1a–3.1d, the Gantt and PERT charts, the work
+derives from it: Part B tables 3.1a–3.1e, the Gantt and PERT charts, the work
 packages and leaders of `budget.xlsx`, the effort cross-check and the reports
 under `build/`.
 
@@ -12,6 +12,7 @@ under `build/`.
 | `part-b/work-plan/work-plan.tex` | Ordered manifest: partner groups and one `\input` per file below |
 | `part-b/work-plan/wp-*.tex` | One work package each, with its tasks and deliverables |
 | `part-b/work-plan/milestones.tex` | Milestones |
+| `part-b/work-plan/risks.tex` | Critical risks (table 3.1e) |
 | `part-b/work-plan/locations.tex` | Partner coordinates for the map |
 | `he-workplan26.sty` | Presentation: collection pass, numbering, tables |
 | `scripts/work_plan.py` | Reader shared by the checks, the budget sync, the figures and the reports |
@@ -37,6 +38,8 @@ Task description: activities, quantified work, who performs it.
 \end{HEWorkPackage}
 
 \HEMilestone{ms:setup}{title={...}, wps={wp:mgmt}, month=6, verification={...}}
+\HERisk{risk:data}{title={...}, wps={wp:mgmt}, likelihood=Medium, severity=High,
+    description={...}, mitigation={...}}
 \HEPartnerGroup{PILOTS}{PARTNER-8, PARTNER-9}
 \HEPartnerLocation{COORDINATOR}{44.4949, 11.3426}
 ```
@@ -47,9 +50,10 @@ Task description: activities, quantified work, who performs it.
 | `HETask` | `title`, `lead`, `participants`, `months`, `after`; the body is the description |
 | `HEDeliverable` | `title`, `description`, `lead`, `type`, `dissemination`, `month`, `updates`, `tasks` |
 | `HEMilestone` | `title`, `wps`, `month`, `verification` |
+| `HERisk` | `title`, `wps`, `likelihood`, `severity` (Low, Medium or High), `description`, `mitigation` |
 
 - **Numbering.** Identifiers follow document order: `WP<n>`, `T<n>.<m>`,
-  `D<n>.<k>` (within the work package) and `MS<j>`. The first argument is a
+  `D<n>.<k>` (within the work package), `MS<j>` and `R<i>`. The first argument is a
   LaTeX label: `\ref{task:dmp}` prints `T1.2` anywhere in Part B, and in the
   work-plan values themselves.
 - **Months** are counted from month 1. `months` lists one or more periods
@@ -78,11 +82,11 @@ Task description: activities, quantified work, who performs it.
 
 ## Table layouts
 
-Tables 3.1a–3.1d use a compact layout by default, adapted from submitted
+Tables 3.1a–3.1e use a compact layout by default, adapted from submitted
 proposals: the leader as `number/short name`, a duration column, one boxed
 block per work package with run-in objectives and task paragraphs, and
-two-row deliverable and milestone entries with the description or means of
-verification on the second row. `\HEWorkPlanLayout{official}` in `part-b.tex`
+two-row deliverable, milestone and risk entries with the description, means
+of verification or mitigation on the second row. `\HEWorkPlanLayout{official}` in `part-b.tex`
 restores the V5.1 columns. The data and the checks are the same in both.
 `\HETableTitle[note]{3.1x}{Title}` adds a note after a table title and
 `\HETableRemark{...}` a remark line; 3.1c prints one automatically when a

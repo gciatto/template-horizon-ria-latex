@@ -118,7 +118,7 @@ state separate.
 | `part-a/ethics/security-questions.tex` | Security answers and explanatory fields |
 | `part-a/ethics/security-self-assessment.tex` | Security narrative |
 | `part-a/part-a-other.tex` | Call-specific administrative questions |
-| `part-b/work-plan/` | Work packages, tasks, deliverables, milestones and partner map locations: tables 3.1a–3.1d, figures, budget WPs and effort checks |
+| `part-b/work-plan/` | Work packages, tasks, deliverables, milestones, risks and partner map locations: tables 3.1a–3.1e, figures, budget WPs and effort checks |
 | `part-b/sections/`, `part-b/tables/` | Part B content, impact canvas and implementation tables 3.1a–3.1h |
 | `part-b/ai-use-declaration.tex` | AI-use declaration, printed as footnote 1 on the Part B title; `\HEAIUseDeclarationfalse` in `part-b.tex` removes it |
 | `bibliography.bib` | Bibliographic entries; initially one example |
@@ -162,9 +162,11 @@ field is a maintainer change that also extends the checker.
 ### Work plan
 
 Declare each work package, with its tasks and deliverables, in its own file
-under `part-b/work-plan/`, and the milestones in `milestones.tex`. Identifiers
-(WP1, T1.1, D1.1, MS1) follow the order of the manifest `work-plan.tex`, and
-each item's label works with `\ref`. Tables 3.1a–3.1d, the Gantt and PERT
+under `part-b/work-plan/`, the milestones in `milestones.tex` and the critical
+risks in `risks.tex`. Identifiers (WP1, T1.1, D1.1, MS1, R1) follow the order of
+the manifest `work-plan.tex`, and each item's label works with `\ref`. Tables
+3.1a–3.1e (compact by default; `\HEWorkPlanLayout{official}` in `part-b.tex`
+restores the V5.1 columns), the Gantt and PERT
 charts, the budget's work packages and leaders and the effort cross-check derive
 from these files. `locations.tex` places each partner on the map of section 3.2
 (latitude and longitude, typed in so no address is sent to a geocoding

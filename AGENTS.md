@@ -29,7 +29,7 @@ the requested change.
 - `part-b.tex`, `part-b/sections/` and `part-b/tables/` contain the technical description.
   The rendered component is named **Part B**.
 - `part-b/work-plan/` is the single source of work packages, tasks, deliverables,
-  milestones and partner groups (`docs/work-plan.md`). Tables 3.1a–3.1d, the
+  milestones, risks and partner groups (`docs/work-plan.md`). Tables 3.1a–3.1e, the
   budget's WPs/leaders (`make budget-sync`), the effort cross-check, the
   Gantt/PERT/partner-map figures (`scripts/work_plan_figures.py`, drawn into
   `build/work-plan-figures/` by the Part B build) and the `build/work-plan*`
@@ -39,7 +39,7 @@ the requested change.
 - `he-ria26.sty` owns shared typography, layout, headings and guidance;
   `he-admin26.sty` owns administrative rendering and partner inclusion modes
   (country codes from `he-countries26.def`, also read by `check_admin.py`);
-  `he-workplan26.sty` owns work-plan collection, numbering and tables 3.1a–3.1d.
+  `he-workplan26.sty` owns work-plan collection, numbering and tables 3.1a–3.1e.
   `scripts/work_plan.py` must read the work plan exactly as that style does.
 - `bibliography.bib` holds references; `he-ria26.bst` preserves the compact
   numeric ERC formatting policy. Keep one example in the generic template;
