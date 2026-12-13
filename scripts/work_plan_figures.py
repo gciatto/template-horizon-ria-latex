@@ -330,14 +330,18 @@ def partner_map(plan, output):
                                (cfeature.BORDERS, dict(linewidth=0.4, linestyle=':', edgecolor='#999999'))):
             axes.add_feature(feature.with_scale('50m'), zorder=1, **style)
         renderer = figure.canvas.get_renderer()
-        taken = []
+        markers = []
         for place in places:
             lat, lon = place['location']
             colour = KIND_COLOURS.get(place['kinds'][0], '#808080') if len(place['kinds']) == 1 else '#555555'
             marker = axes.plot(lon, lat, '*' if place['coordinator'] else 'o', color=colour,
                                markersize=11 if place['coordinator'] else 8, markeredgecolor='white',
                                markeredgewidth=0.7, transform=data, zorder=5)[0]
-            taken.append(marker.get_window_extent(renderer))
+            markers.append(marker)
+        # Markers, then placed labels; a label's offset already clears its own marker.
+        taken = [m.get_window_extent(renderer) for m in markers]
+        for index, place in enumerate(places):
+            lat, lon = place['location']
             text = place['label'] + (f' ({place["town"]})' if place['town'] else '')
             # ponytail: greedy first free position of eight around the marker; a solver if maps get crowded.
             for dx, dy, ha, va in ((6, 3, 'left', 'bottom'), (6, -3, 'left', 'top'), (-6, 3, 'right', 'bottom'),
@@ -347,8 +351,8 @@ def partner_map(plan, output):
                                       textcoords='offset points', ha=ha, va=va, zorder=6, fontweight='bold',
                                       bbox=dict(boxstyle='round,pad=0.15', facecolor='white', edgecolor='none',
                                                 alpha=0.75))
-                box = label.get_window_extent(renderer)
-                if not any(box.overlaps(other) for other in taken):
+                box = label.get_window_extent(renderer).padded(2)  # room for the label background
+                if not any(box.overlaps(other) for k, other in enumerate(taken) if k != index):
                     break
                 label.remove()
             else:
