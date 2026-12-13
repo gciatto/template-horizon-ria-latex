@@ -137,7 +137,7 @@ includes each figure with a numbered caption:
 
 Gantt and PERT charts are TikZ in the document fonts; a long task chart is
 split into several pictures that may break across pages. The map needs
-matplotlib and cartopy (`requirements-figures.txt`, installed into `.venv` by
+matplotlib and cartopy (`requirements.txt`, installed into `.venv` by
 default) and downloads Natural Earth coastlines on first use; it is redrawn
 only when the located participants change. Coordinates are typed in
 (latitude, longitude, decimal degrees), so no partner address is sent to an

@@ -669,7 +669,7 @@ def load(path):
     try:
         from openpyxl import load_workbook
     except ImportError as error:
-        raise ValueError('Excel budgets require openpyxl; install requirements-budget.txt (see README.md)') from error
+        raise ValueError('Excel budgets require openpyxl; install requirements.txt (see README.md)') from error
     from openpyxl.utils.exceptions import InvalidFileException
     try:
         return load_workbook(path, data_only=False)

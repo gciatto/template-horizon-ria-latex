@@ -97,8 +97,9 @@ the requested change.
 ## Build and validation
 
 - Use pdfLaTeX, BibTeX and existing packages. Excel tools use `openpyxl` from
-  `requirements-budget.txt`. The optional partner map uses matplotlib and cartopy
-  from `requirements-figures.txt`; builds must succeed without them. Keep other dependencies minimal and
+  `requirements.txt`, the single list of Python packages (also matplotlib and
+  cartopy for the partner map, PyYAML for tests); builds must succeed without
+  matplotlib and cartopy. Keep other dependencies minimal and
   compilation independent of shell escape or Python source-generation steps.
 - `make` builds both parts with and without guidance; `make check` checks draft
   values, budgets and both clean PDFs. Blank fields are allowed at this stage.

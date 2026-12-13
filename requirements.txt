@@ -1,0 +1,5 @@
+# Python packages for the build tools, figures and tests (make installs them into .venv).
+openpyxl>=3.1,<4    # Excel budgets
+matplotlib>=3.5,<4  # partner map
+cartopy>=0.21,<1    # partner map
+PyYAML>=6,<7        # tests: work-plan YAML round trip

@@ -27,7 +27,7 @@ Install the tools once on Ubuntu/Debian:
 ```sh
 sudo apt-get update
 sudo apt-get install --no-install-recommends \
-  make python3 python3-openpyxl python3-matplotlib python3-cartopy latexmk poppler-utils \
+  make python3 python3-openpyxl python3-matplotlib python3-cartopy python3-yaml latexmk poppler-utils \
   texlive-latex-base texlive-latex-recommended texlive-latex-extra \
   texlive-fonts-recommended
 ```
@@ -35,9 +35,9 @@ sudo apt-get install --no-install-recommends \
 TeX Live or MacTeX with the same packages also works. The engine is pdfLaTeX,
 with BibTeX for references. Excel budgets additionally require `openpyxl`:
 by default Make creates `.venv` on first use and installs
-`requirements-budget.txt` into it (reinstalling when that file changes),
-together with `requirements-figures.txt` (matplotlib and cartopy) for the
-partner map; if those do not install, the build continues without the map.
+`requirements.txt` into it (reinstalling when that file changes): openpyxl
+for Excel budgets, matplotlib and cartopy for the partner map, PyYAML for one
+test. With another interpreter the map is skipped if cartopy is missing.
 To use an existing interpreter instead, for example with the distribution's
 `python3-openpyxl` package, pass it explicitly: `make PYTHON=python3`.
 The TeX-only workflow uses the Python standard library.
