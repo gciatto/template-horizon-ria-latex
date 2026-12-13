@@ -162,6 +162,10 @@
 \pagestyle{horizon}
 
 % Not a minipage: a footnote mark on the title must use the page's footnotes.
+% Optional title-box form "ACRONYM - Expansion", with \HEInitial marking the
+% letters that make up the acronym: \HEAcronymExpansion{\HEInitial{E}uropean ...}.
+\NewDocumentCommand{\HEAcronymExpansion}{m}{\def\he@acronymexpansion{#1}}
+\NewDocumentCommand{\HEInitial}{m}{\underline{#1}}
 \NewDocumentCommand{\HEMakeTitle}{}{%
   \par\begingroup
     \centering\fontsize{20bp}{23bp}\selectfont\bfseries
@@ -170,7 +174,9 @@
     \setlength{\fboxsep}{3bp}\setlength{\fboxrule}{0.4bp}%
     \noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
       \centering\fontsize{14bp}{16.8bp}\selectfont
-      \scshape\HEProjectTitle
+      \scshape
+      \ifdefined\he@acronymexpansion \HEAcronym{} -- \he@acronymexpansion
+      \else\HEProjectTitle\fi
       \ifHEAIUseDeclaration{\normalfont\bfseries\footnotemark}\fi}}\par
   \endgroup
   \ifHEAIUseDeclaration\footnotetext{\input{\HEAIUseDeclarationFile}}\fi
@@ -188,6 +194,7 @@
 \NewDocumentCommand{\HEBudget}{m}{%
   \ifhe@guidance\space{\normalfont\itshape\color{HEGuidanceBlue}[#1]}\fi}
 \pdfstringdefDisableCommands{%
+  \let\HEInitial\@firstofone
   \def\HEBudget#1{}%
   \def\HEGuide#1{}%
 }
