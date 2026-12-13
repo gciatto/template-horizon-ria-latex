@@ -245,7 +245,8 @@ is needed for the build. Python reads literal inputs, recalculates with decimal
 arithmetic, and generates files under `build/`. Compilation does not trust
 Excel's saved formula results or rewrite the workbook. Part A receives a
 consortium summary and each participant's budget. Part B table 3.1f receives
-WP effort and totals, with leaders in bold; table 3.1a receives each WP's
+WP effort and totals, with leaders in blue bold (`\HELeaderEffort`) and
+entered zeros in red (`\HEZeroEffort`); table 3.1a receives each WP's
 person-month total. `make check-work-plan` checks that partners have effort
 exactly in the WPs they lead or take part in.
 
