@@ -1,0 +1,13 @@
+# LF everywhere, so builds, checks and release hashes match on every OS.
+* text=auto eol=lf
+# Windows scripts keep CRLF for cmd.exe and PowerShell.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+# Binary sources: never converted or diffed as text.
+*.xlsx binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.gz binary
+*.zip binary
