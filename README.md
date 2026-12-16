@@ -458,6 +458,8 @@ extension, then build any `.tex` file
 and shows `build/vscode/part-a.pdf` or `build/vscode/part-b.pdf`. Choose a
 recipe from the TeX sidebar; later builds reuse the last recipe:
 
+![VS Code with the LaTeX sidebar listing the four build recipes under Build LaTeX project, part-b.tex in the middle column and the built Part B PDF, with blue guidance, on the right.](docs/images/vscode-latex-workshop.png)
+
 | Recipe | Needs | Result |
 | --- | --- | --- |
 | `make: with guidance` (first default) | Make, Python, LaTeX | Same as `make guidance` |
