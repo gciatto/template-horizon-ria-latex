@@ -45,6 +45,20 @@ On macOS, use MacTeX together with `make`, Python 3 and Poppler's `pdfinfo` and
 `pdftotext` commands. Direct LaTeX compilation needs the TeX packages; the full
 Make/check workflow also needs those command-line tools.
 
+Make checks these tools before building (Python 3.9 or newer, then LaTeX or
+Poppler as the target needs) and prints install commands for any that are
+missing; `make install-tools` runs those commands for you, and `make tools`
+checks everything. Install Make and Python first:
+
+| System | Make and Python |
+| --- | --- |
+| macOS | `xcode-select --install` (Make), then `brew install python` |
+| Ubuntu or Debian | `sudo apt install make python3 python3-venv` |
+| Windows | `winget install -e --id ezwinports.make` and `winget install -e --id Python.Python.3.13` |
+
+On Windows, open a new terminal after installing, so the new tools are on
+`PATH`. Make then works from Command Prompt, PowerShell or Git Bash.
+
 1. Edit the common project values in `metadata.sty`.
 2. Fill `part-a/part-a-consortium.tex`, the files in `part-a/partners/`, `part-a/ethics/`, and `budget.xlsx`.
 3. Write Part B in `part-b/sections/` and `part-b/tables/`, describe the work plan in
@@ -56,6 +70,7 @@ make                 # Build Part A and Part B, with and without guidance
 make check           # Check field values, budgets and both clean PDFs
 make a               # Build only Part A, in both modes
 make b               # Build only Part B, in both modes
+make tools           # Check the build tools and print install commands
 make pages           # Count pages in both clean PDFs
 make chars           # Report text statistics and field-length checks
 make check-work-plan # Check the work plan and its effort; write its reports under build/
@@ -416,9 +431,27 @@ parts, point to `part-a.tex`. Keep that line when copying a file; Overleaf
 ignores it and uses the project's main document setting.
 
 For local direct compilation, use `latexmk -pdf part-a.tex` or
-`latexmk -pdf part-b.tex`. The supplied `.latexmkrc` selects pdfLaTeX/BibTeX
-and disables shell escape. Make remains the entry point for field, budget and
-PDF-limit checks.
+`latexmk -pdf part-b.tex`. The supplied `.latexmkrc` selects pdfLaTeX/BibTeX,
+writes SyncTeX data and disables shell escape. Make remains the entry point for
+field, budget and PDF-limit checks.
+
+### VS Code
+
+Install the recommended LaTeX Workshop extension, then build any `.tex` file
+(saving builds too). LaTeX Workshop builds the part that the file belongs to
+and shows `build/vscode/part-a.pdf` or `build/vscode/part-b.pdf`. Choose a
+recipe from the TeX sidebar; later builds reuse the last recipe:
+
+| Recipe | Needs | Result |
+| --- | --- | --- |
+| `make: with guidance` (first default) | Make, Python, LaTeX | Same as `make guidance` |
+| `make: without guidance` | Make, Python, LaTeX | Same as `make submission` |
+| `latexmk: with guidance` | LaTeX only | Direct compilation: TeX-only budgets, placeholders for work-plan figures |
+| `latexmk: without guidance` | LaTeX only | As above, without guidance |
+
+Every recipe writes SyncTeX data: Ctrl+click (⌘+click on macOS) in the PDF to
+jump to the source, or run *SyncTeX from cursor* to jump from the source to
+the PDF.
 
 ## Releases and generated files
 
