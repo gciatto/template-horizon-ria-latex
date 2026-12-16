@@ -16,7 +16,7 @@ from pathlib import Path
 import sys
 
 from admin_data import ROOT
-from budget_excel import tex
+from budget_excel import tex, write
 import work_plan
 
 WIDTH = 180.0      # mm, the Part B line width
@@ -414,14 +414,6 @@ def partner_map(plan, output):
         plt.close(figure)
     stamp.write_text(signature, encoding='utf-8')
     return None
-
-
-def write(path, text):
-    """Replace a file only when its content changes (parallel builds share the directory)."""
-    if not path.exists() or path.read_text(encoding='utf-8') != text:
-        temporary = path.with_name(path.name + f'.{os.getpid()}.tmp')
-        temporary.write_text(text, encoding='utf-8')
-        temporary.replace(path)
 
 
 def generate(root, directory):

@@ -265,6 +265,15 @@ def fitted(headers, rows, totals, panels, **style):
                       *panels, '}', ''])
 
 
+def write(path, text):
+    """Replace a file only when its content changes (parallel builds share the directory;
+    unchanged inputs do not retrigger editors that watch them)."""
+    if not path.exists() or path.read_text(encoding='utf-8') != text:
+        temporary = path.with_name(path.name + f'.{os.getpid()}.tmp')
+        temporary.write_text(text, encoding='utf-8')
+        temporary.replace(path)
+
+
 def generate(root, workbook, directory, funding='standard'):
     from check_budget import check
     report = check(root, funding=funding, workbook=workbook)
@@ -285,7 +294,7 @@ def generate(root, workbook, directory, funding='standard'):
         value = total([row['effort'][wp] for row in data['rows']])
         # Table 3.1a reads work-package totals; blank until every partner has entered them.
         fields.append(r'\HEExcelBudgetField{WP}{' + wp + '}{' + ('' if value is None else display(value)) + '}')
-    (directory / 'fields.tex').write_text('\n'.join(fields) + '\n', encoding='utf-8')
+    write(directory / 'fields.tex', '\n'.join(fields) + '\n')
     budget = ['% Generated from Excel; do not edit.']
     groups = [(('personnel_eur', 'Personnel'), ('subcontracting_eur', 'Subcontracting'),
                ('travel_subsistence_eur', 'Travel')),
@@ -304,7 +313,7 @@ def generate(root, workbook, directory, funding='standard'):
         panels.append(table(['Participant / EUR', *labels], *costs(keys), money=True))
     keys, labels = zip(*(item for group in groups for item in group))
     budget.append(fitted(['Participant / EUR', *labels], *costs(keys), panels, money=True))
-    (directory / 'overall-budget.tex').write_text('\n'.join(budget), encoding='utf-8')
+    write(directory / 'overall-budget.tex', '\n'.join(budget))
     effort = ['% Generated from Excel; do not edit.']
     wps = data['work_packages']
 
@@ -320,8 +329,8 @@ def generate(root, workbook, directory, funding='standard'):
     # Split fallback: four WP columns per panel keep table text at its required 11bp.
     panels = [effort_table(wps[start:start + 4], table) for start in range(0, len(wps), 4)]
     effort.append(effort_table(wps, lambda *args, **style: fitted(*args, panels, **style)))
-    (directory / 'staff-effort.tex').write_text('\n'.join(effort), encoding='utf-8')
-    (directory / 'checks.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    write(directory / 'staff-effort.tex', '\n'.join(effort))
+    write(directory / 'checks.json', json.dumps(report, indent=2) + '\n')
     return report
 
 
