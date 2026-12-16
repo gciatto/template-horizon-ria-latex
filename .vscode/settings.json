@@ -6,6 +6,18 @@
   // last recipe used.
   "latex-workshop.latex.outDir": "%DIR%/build/vscode",
   "latex-workshop.latex.recipe.default": "lastUsed",
+  // LaTeX Workshop 10.20 defaults, plus build/ (generated, rewritten by every
+  // build) and minus *.sty, so that saving metadata.sty rebuilds.
+  "latex-workshop.latex.watch.files.ignore": [
+    "**/build/**",
+    "**/*.aux", "**/*.bbx", "**/*.bbl", "**/*.cbx", "**/*.cfg", "**/*.clo", "**/*.cnf",
+    "**/*.def", "**/*.dfu", "**/*.enc", "**/*.fd", "**/*.fmt", "**/*.gls", "**/*.lbx",
+    "**/*.map", "**/*.mkii", "**/*.out", "**/*.pfb", "**/*.tfm", "**/*.vf", "**/*.code.tex",
+    "**/texmf-{dist,var}/**", "**/Local/MiKTeX/**", "**/Local/Programs/MiKTeX/**",
+    "**/Roaming/MiKTeX/**", "**/Program*/MiKTeX*/**", "**/.miktex/texmfs/**",
+    "/var/cache/miktex-texmf/**", "/usr/local/share/miktex-texmf/**",
+    "**/Library/Application Support/MiKTeX/texmfs/**", "/dev/null"
+  ],
   "latex-workshop.latex.recipes": [
     // make (needs Python too): the same PDFs as `make guidance` and
     // `make submission`, with the Excel budget and work-plan figures.
