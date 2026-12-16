@@ -1,5 +1,6 @@
 """Detailed budgets must reach both PDFs without trusting Excel formula caches."""
 from pathlib import Path
+import os
 import shutil
 import sys
 import tempfile
@@ -81,6 +82,19 @@ class ExcelBudgetTests(unittest.TestCase):
         generate(self.root, self.book, output)
         self.assertIn('350.00', (output / 'overall-budget.tex').read_text())
         self.assertIn(r'\HELeaderEffort{1}', (output / 'staff-effort.tex').read_text())
+
+    def test_unchanged_budget_leaves_generated_files_untouched(self):
+        # Editors watching these inputs would otherwise rebuild in an endless loop.
+        self.complete()
+        output = self.root / 'generated'
+        generate(self.root, self.book, output)
+        files = sorted(output.iterdir())
+        for path in files:
+            os.utime(path, ns=(0, 0))
+        generate(self.root, self.book, output)
+        self.assertEqual(sorted(output.iterdir()), files)
+        self.assertEqual({path.name: path.stat().st_mtime_ns for path in files},
+                         {path.name: 0 for path in files})
 
     def test_reference_rounding_of_personnel_and_equipment(self):
         self.complete()
