@@ -1,30 +1,46 @@
 {
-  // LaTeX Workshop: build the open part (Part A or B, found through the
-  // "% !TEX root" comments) and show it from build/vscode/.
+  // LaTeX Workshop builds the part (A or B) that the open file belongs to,
+  // found through the "% !TEX root" comments. Every recipe writes the same
+  // build/vscode/part-a.pdf or part-b.pdf, with SyncTeX for jumping between
+  // sources and PDF. The first build uses the first recipe, later builds the
+  // last recipe used.
   "latex-workshop.latex.outDir": "%DIR%/build/vscode",
   "latex-workshop.latex.recipe.default": "lastUsed",
   "latex-workshop.latex.recipes": [
-    {
-      // Needs Make and Python 3: the same guidance PDF as `make guidance`.
-      "name": "make (guidance, full build)",
-      "tools": ["make"]
-    },
-    {
-      // Needs only LaTeX: placeholders replace the Excel budget and work-plan figures.
-      "name": "latexmk (LaTeX only)",
-      "tools": ["latexmk"]
-    }
+    // make (needs Python too): the same PDFs as `make guidance` and
+    // `make submission`, with the Excel budget and work-plan figures.
+    { "name": "make: with guidance", "tools": ["make-guidance"] },
+    { "name": "make: without guidance", "tools": ["make-submission"] },
+    // latexmk (needs only LaTeX): placeholders replace the Excel budget and
+    // work-plan figures.
+    { "name": "latexmk: with guidance", "tools": ["latexmk-guidance"] },
+    { "name": "latexmk: without guidance", "tools": ["latexmk-submission"] }
   ],
   "latex-workshop.latex.tools": [
     {
-      "name": "make",
+      "name": "make-guidance",
       "command": "make",
-      "args": ["vscode-%DOCFILE%"]
+      "args": ["guidance-%DOCFILE%", "VIEW_DIR=build/vscode"]
     },
     {
-      "name": "latexmk",
+      "name": "make-submission",
+      "command": "make",
+      "args": ["submission-%DOCFILE%", "VIEW_DIR=build/vscode"]
+    },
+    {
+      // -g rebuilds even when only the guidance setting or recipe changed.
+      "name": "latexmk-guidance",
       "command": "latexmk",
-      "args": ["-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-pdf", "-outdir=%OUTDIR%", "%DOC%"]
+      "args": ["-g", "-pdf", "-interaction=nonstopmode", "-file-line-error", "-outdir=%OUTDIR%",
+               "-pdflatex=pdflatex -no-shell-escape -synctex=1 %O %P",
+               "-pretex=\\def\\HEGuidance{1}", "%DOCFILE%"]
+    },
+    {
+      "name": "latexmk-submission",
+      "command": "latexmk",
+      "args": ["-g", "-pdf", "-interaction=nonstopmode", "-file-line-error", "-outdir=%OUTDIR%",
+               "-pdflatex=pdflatex -no-shell-escape -synctex=1 %O %P",
+               "-pretex=\\def\\HEGuidance{0}", "%DOCFILE%"]
     }
   ]
 }
