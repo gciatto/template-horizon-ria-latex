@@ -27,7 +27,8 @@ class CheckToolsTests(unittest.TestCase):
         result = self.run_check(latex[:2], "latex")
         self.assertEqual(result.returncode, 1)
         self.assertIn("Missing latexmk", result.stderr)
-        self.assertIn("make install-tools", result.stderr)
+        # An install command where this system has one, otherwise the README.
+        self.assertRegex(result.stderr, r"\n  (.* install |See README)")
         self.assertEqual(self.run_check(latex, "latex").returncode, 0)
         broken = self.run_check(latex, "latex", latexmk_exit=1)
         self.assertEqual(broken.returncode, 1)
