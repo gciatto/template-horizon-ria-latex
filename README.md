@@ -22,6 +22,17 @@ the shipped baseline supports a full RIA, not every Horizon instrument or stage.
 
 ## Start
 
+These tools build and check the proposal:
+
+| Tool | Needed for | Where to get it |
+| --- | --- | --- |
+| [GNU Make](https://www.gnu.org/software/make/) | Every `make` command | macOS: Apple's Command Line Tools · Linux: the `make` package · Windows: [ezwinports](https://sourceforge.net/projects/ezwinports/) via [winget](https://learn.microsoft.com/windows/package-manager/winget/) |
+| [Python](https://www.python.org/downloads/) 3.9 or newer, with venv | Build scripts, Excel budgets and checks | [python.org](https://www.python.org/downloads/) · macOS: [Homebrew](https://brew.sh) · Linux: `python3` and `python3-venv` |
+| A TeX distribution with pdfLaTeX, BibTeX and [latexmk](https://ctan.org/pkg/latexmk) | Compiling the PDFs | macOS: [MacTeX](https://tug.org/mactex/) · Linux: [TeX Live](https://tug.org/texlive/) packages · Windows: [MiKTeX](https://miktex.org/download) or [TeX Live](https://tug.org/texlive/windows.html) |
+| [Perl](https://www.perl.org/get.html) | latexmk under MiKTeX only (TeX Live and MacTeX include it) | Windows: [Strawberry Perl](https://strawberryperl.com/) |
+| [Poppler](https://poppler.freedesktop.org/) (`pdfinfo`, `pdftotext`) | `make check`, `make test` and page counts | macOS: [Homebrew](https://formulae.brew.sh/formula/poppler) · Linux: `poppler-utils` · Windows: [Poppler for Windows](https://github.com/oschwartz10612/poppler-windows/releases) |
+| [VS Code](https://code.visualstudio.com/) with [LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop) | Optional editor with one-click builds | [code.visualstudio.com](https://code.visualstudio.com/) |
+
 Install the tools once on Ubuntu/Debian:
 
 ```sh
@@ -86,7 +97,9 @@ also fails on missing required information; the blank template is expected to
 fail that completeness check. CI runs the build, draft checks and regression tests,
 so the reusable blank template builds successfully.
 
-Use `make help` for a compact command list. `make part-a` and `make part-b`
+Use `make help` for a compact command list. [Make targets](docs/make.md)
+explains every target, its outputs and options, with a chart of their
+dependencies. `make part-a` and `make part-b`
 are aliases of `make a` and `make b`.
 
 ## Outputs
@@ -437,7 +450,10 @@ field, budget and PDF-limit checks.
 
 ### VS Code
 
-Install the recommended LaTeX Workshop extension, then build any `.tex` file
+Open the repository folder in [VS Code](https://code.visualstudio.com/) and
+install the recommended
+[LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop)
+extension, then build any `.tex` file
 (saving builds too). LaTeX Workshop builds the part that the file belongs to
 and shows `build/vscode/part-a.pdf` or `build/vscode/part-b.pdf`. Choose a
 recipe from the TeX sidebar; later builds reuse the last recipe:
@@ -514,6 +530,7 @@ including PDF figures, remain trackable. `make clean` removes build outputs;
 | [docs/proposal-writing.md](docs/proposal-writing.md) | Call analysis, evidence, proposal logic, drafting/review and handoff |
 | [docs/part-a.md](docs/part-a.md) | Administrative value types, field lengths, source confidence and budget calculations |
 | [docs/formatting.md](docs/formatting.md) | Layout decisions and Part B formatting rules |
+| [docs/make.md](docs/make.md) | Make targets, their outputs and options, and a chart of their dependencies |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Attribution and source-specific terms |
 
 Original project code is under the [MIT licence](LICENSE). The modified

@@ -109,6 +109,8 @@ the requested change.
 - Makefile recipes call only Make and Python, so they run under cmd.exe,
   PowerShell and sh; put any other logic in a script. `scripts/check_tools.py`
   (standard library only) checks the tools each target needs first.
+- `docs/make.md` describes every Make target, its outputs and options, with a
+  Mermaid dependency chart; update it with any Makefile change.
 - `.vscode/settings.json` gives LaTeX Workshop make/latexmk recipes, with and
   without guidance. All write `build/vscode/<part>.pdf` with SyncTeX
   (`VIEW_DIR`); keep the four in step with the Make build modes.
