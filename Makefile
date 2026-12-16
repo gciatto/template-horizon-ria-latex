@@ -16,7 +16,8 @@ export FUNDING PAGE_LIMIT VERSION BUDGET_XLSX
 
 .PHONY: all guidance submission guidance-a guidance-b submission-a submission-b \
         a part-a b part-b counts pages chars check check-admin check-budget \
-        check-work-plan strict test ci dist clean distclean help budget-tables budget-sync
+        check-work-plan strict test ci dist clean distclean help budget-tables budget-sync \
+        vscode-part-a vscode-part-b
 
 all: guidance submission
 
@@ -46,6 +47,13 @@ submission-b: $(VENV)
 a part-a: guidance-a submission-a
 
 b part-b: guidance-b submission-b
+
+# VS Code's LaTeX Workshop shows build/vscode/<root>.pdf (.vscode/settings.json).
+vscode-part-a: guidance-a
+vscode-part-b: guidance-b
+vscode-part-a vscode-part-b:
+	mkdir -p build/vscode
+	cp build/guidance/$(@:vscode-%=%)-guidance.pdf build/vscode/$(@:vscode-%=%).pdf
 
 counts: $(VENV) submission
 	$(PYTHON) scripts/count_pdf.py build/submission/part-a.pdf --json build/part-a-counts.json

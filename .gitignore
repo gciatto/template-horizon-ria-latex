@@ -61,7 +61,9 @@ htmlcov/
 
 # Editor and operating-system temporary files
 .idea/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 *.swp
 *.swo
 *.bak

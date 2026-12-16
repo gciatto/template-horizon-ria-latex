@@ -1,0 +1,30 @@
+{
+  // LaTeX Workshop: build the open part (Part A or B, found through the
+  // "% !TEX root" comments) and show it from build/vscode/.
+  "latex-workshop.latex.outDir": "%DIR%/build/vscode",
+  "latex-workshop.latex.recipe.default": "lastUsed",
+  "latex-workshop.latex.recipes": [
+    {
+      // Needs Make and Python 3: the same guidance PDF as `make guidance`.
+      "name": "make (guidance, full build)",
+      "tools": ["make"]
+    },
+    {
+      // Needs only LaTeX: placeholders replace the Excel budget and work-plan figures.
+      "name": "latexmk (LaTeX only)",
+      "tools": ["latexmk"]
+    }
+  ],
+  "latex-workshop.latex.tools": [
+    {
+      "name": "make",
+      "command": "make",
+      "args": ["vscode-%DOCFILE%"]
+    },
+    {
+      "name": "latexmk",
+      "command": "latexmk",
+      "args": ["-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-pdf", "-outdir=%OUTDIR%", "%DOC%"]
+    }
+  ]
+}
