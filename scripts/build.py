@@ -22,12 +22,18 @@ def main():
         parser.error("FUNDING must be standard or lump-sum")
     if limit and (not limit.isascii() or not limit.isdecimal() or int(limit) < 1):
         parser.error("PAGE_LIMIT must be a positive integer")
+    # VIEW_DIR (editors): every mode writes VIEW_DIR/<document>.pdf, the one PDF an
+    # editor shows, so latexmk must rebuild when only the mode or the recipe changed.
+    view = os.environ.get("VIEW_DIR", "")
+    if Path(view).is_absolute():
+        parser.error("VIEW_DIR must be a folder relative to the project root")
     if shutil.which("latexmk") is None:
         parser.error("latexmk is required; see README.md for installation")
     source = args.document + ".tex"
     if not (ROOT / source).is_file():
         parser.error(source + " is missing")
-    directory = ROOT / "build" / args.mode
+    outdir = view or "build/" + args.mode
+    directory = ROOT / outdir
     directory.mkdir(parents=True, exist_ok=True)
     workbook = os.environ.get("BUDGET_XLSX", "budget.xlsx" if (ROOT / "budget.xlsx").exists() else "")
     excel_directory = directory / (args.document + "-budget")
@@ -63,10 +69,10 @@ def main():
     driver = directory / (args.document + "-driver.tex")
     if not driver.exists() or driver.read_text(encoding="utf-8") != content:
         driver.write_text(content, encoding="utf-8")
-    job = args.document + ("-guidance" if args.mode == "guidance" else "")
+    job = args.document + ("-guidance" if args.mode == "guidance" and not view else "")
     command = ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error",
-               "-file-line-error", f"-outdir=build/{args.mode}", f"-jobname={job}",
-               driver.relative_to(ROOT).as_posix()]
+               "-file-line-error", f"-outdir={outdir}", f"-jobname={job}",
+               *(["-g"] if view else []), driver.relative_to(ROOT).as_posix()]
     try:
         return subprocess.run(command, cwd=ROOT, check=False).returncode
     except OSError as error:
