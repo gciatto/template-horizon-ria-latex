@@ -41,7 +41,7 @@ class BuildTests(unittest.TestCase):
 
     def build(self, mode="submission", document="part-b", **overrides):
         env = os.environ.copy()
-        for key in ("FUNDING", "PAGE_LIMIT", "COMPILER_EXIT", "BUDGET_XLSX"):
+        for key in ("FUNDING", "PAGE_LIMIT", "COMPILER_EXIT", "BUDGET_XLSX", "VIEW_DIR"):
             env.pop(key, None)
         env.update(overrides)
         env["PATH"] = str(self.bin) + os.pathsep + env["PATH"]
@@ -83,6 +83,20 @@ class BuildTests(unittest.TestCase):
         clean = json.loads(self.record.read_text())
         self.assertIn("-outdir=build/submission", clean["args"])
         self.assertNotEqual(guidance["args"][-1], clean["args"][-1])
+
+    def test_view_dir_shares_one_forced_pdf_between_modes(self):
+        self.assertEqual(self.build().returncode, 0)
+        self.assertNotIn("-g", json.loads(self.record.read_text())["args"])
+        for mode, flag in (("guidance", "1"), ("submission", "0")):
+            self.assertEqual(self.build(mode=mode, VIEW_DIR="build/vscode").returncode, 0)
+            record = json.loads(self.record.read_text())
+            self.assertIn("-outdir=build/vscode", record["args"])
+            self.assertIn("-jobname=part-b", record["args"])
+            self.assertIn("-g", record["args"])
+            self.assertIn(r"\def\HEGuidance{" + flag + "}", record["driver"])
+        self.record.unlink()
+        self.assertEqual(self.build(VIEW_DIR=str(self.project / "elsewhere")).returncode, 2)
+        self.assertFalse(self.record.exists())
 
     def test_invalid_profile_is_rejected_before_starting_compiler(self):
         self.assertEqual(self.build(FUNDING="unexpected").returncode, 2)
